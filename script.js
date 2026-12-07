@@ -213,7 +213,6 @@ async function handleLogin(){
     }
     if(!session) return showAuthError("loginError",errMsg||"That company, email and password combination was not found.");
     const user=toUser(session.user);
-    try{ if(window.AcxSession) await window.AcxSession.start(email,password,company); }catch(e){}   /* server session token for row-level security */
     const st=await companyGate(user.booksCompanyId);
     if(st) return blockedBy(st);
     if(legacy){ const old=localStorage.getItem(MBOX_KEY+legacy.accountId); if(old) localStorage.setItem(MBOX_KEY+user.accountId,old); }
@@ -222,7 +221,6 @@ async function handleLogin(){
   }finally{ if(btn){ btn.disabled=false; btn.textContent="Log In"; } }
 }
 async function handleLogout(){
-  try{ if(window.AcxSession) window.AcxSession.clear(true); }catch(e){}
   await stopSync();
   clearSession(); CURRENT=null; messages=[]; contacts=[]; tasks=[]; notes=[];
   $("#app").classList.remove("ready"); $("#authScreen").style.display="flex";
@@ -233,6 +231,7 @@ function toggleUserMenu(e){e.stopPropagation(); $("#userMenuPanel").classList.to
 document.addEventListener("click",()=>$("#userMenuPanel").classList.remove("open"));
 
 const FOLDERS=[
+  {id:"dashboard",name:"Dashboard",icon:"📊"},
   {id:"inbox",name:"Inbox",icon:"📥"},{id:"starred",name:"Starred",icon:"★"},
   {id:"sent",name:"Sent",icon:"📤"},{id:"drafts",name:"Drafts",icon:"✎"},
   {id:"scheduled",name:"Scheduled",icon:"🕒"},{id:"outbox",name:"Outbox",icon:"📡"},
@@ -449,7 +448,7 @@ function enterApp(user,opts){
   $("#userMail").textContent=user.email;
   $("#menuCompany").textContent=user.company;
   $("#userAvatar").textContent=user.name.split(" ").map(p=>p[0]).join("").slice(0,2).toUpperCase();
-  state={folder:"inbox",label:null,open:null,selected:new Set(),query:"",rail:"calendar"};
+  state={folder:"dashboard",label:null,open:null,selected:new Set(),query:"",rail:"calendar"};
   $("#q").value=""; renderRail(); render();
   if(!opts.noSync) startSync();
   mailHeartbeat();
@@ -529,7 +528,7 @@ function renderSidebar(){
   $("#labels").innerHTML=LABELS.map(l=>`<button class="navitem ${state.label===l.id?"active":""}" data-label="${l.id}">
       <span class="dot" style="background:${l.color}"></span><span>${l.name}</span>
       <span class="count">${messages.filter(m=>m.labels.includes(l.id)).length||""}</span></button>`).join("");
-  $("#moveTo").innerHTML=`<option value="">Move to…</option>`+FOLDERS.filter(f=>!["starred","all"].includes(f.id))
+  $("#moveTo").innerHTML=`<option value="">Move to…</option>`+FOLDERS.filter(f=>!["dashboard","starred","all"].includes(f.id))
     .map(f=>`<option value="${f.id}">${f.name}</option>`).join("");
   const used=Math.min(100,messages.length*2);
   $("#storageBar").style.width=used+"%";
@@ -748,7 +747,7 @@ $("#railToggle").onclick=()=>$("#rail").classList.toggle("hidden");
 $("#refresh").onclick=()=>{render(); toast("Mailbox refreshed");};
 $("#darkToggle").onclick=()=>{ setMailSetting("theme",document.body.classList.contains("dark")?"Light":"Dark"); };
 $("#notifBtn").onclick=()=>{state.folder="inbox"; state.label=null; state.query="is:unread"; $("#q").value="is:unread"; state.open=null; render();};
-$("#q").oninput=e=>{state.query=e.target.value; state.open=null; render();};
+$("#q").oninput=e=>{state.query=e.target.value; state.open=null; if(state.folder==="dashboard"&&state.query.trim()) state.folder="all"; render();};
 document.addEventListener("keydown",e=>{
   const typing=/^(INPUT|TEXTAREA)$/.test(document.activeElement.tagName)||document.activeElement.isContentEditable;
   if($("#authScreen").style.display!=="none"&&$("#homePage").style.display!=="block"&&e.key==="Enter"&&typing){
@@ -761,6 +760,7 @@ document.addEventListener("keydown",e=>{
 
 function render(){
   renderSidebar(); renderList(); renderReader();
+  if(window.mailDashSync) mailDashSync();
   const unread=messages.filter(m=>m.folder==="inbox"&&!m.read).length;
   const badge=$("#notifCount"); badge.textContent=unread; badge.style.display=unread?"flex":"none";
   saveMailbox();
