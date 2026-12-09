@@ -2,35 +2,7 @@
  * and Appearance card (acacia-appearance.js) work inside Acacia Mail. Load it BEFORE those three files.
  * Mail keeps its own login (CURRENT in script.js); this only describes that login to the shared files. */
 
-/* ---- Service worker: this same file is registered as the service worker (no extra JS file needed). ----
- * Same-origin files are fetched network-first and cached, so a new version always wins when online and
- * the app still opens offline. Supabase, fonts and other sites are never touched. */
-if (typeof window === 'undefined' && typeof self !== 'undefined' && self.registration) {
-  (function (sw) {
-    var CACHE = 'acacia-mail-v1', ROOT = sw.registration.scope;
-    var SHELL = ['./', 'index.html', 'style.css', 'script.js', 'acacia-theme.js', 'acacia-dashboard.js', 'acacia-appearance.js', 'acacia-mail-bridge.js',
-      'acacia-support.js', 'acacia-sidebar.js', 'acacia-signout.js', 'acacia-help.js', 'acacia-session.js', 'acacia-login-bridge.js', 'acacia-whatsnew.js',
-      'acaciabooks-logo.png', 'icon-192.png', 'icon-512.png', 'manifest.json'];
-    sw.addEventListener('install', function (e) {
-      e.waitUntil(caches.open(CACHE).then(function (c) {
-        return Promise.all(SHELL.map(function (u) { return c.add(new Request(new URL(u, ROOT).href, { cache: 'reload' })).catch(function () {}); }));
-      }).then(function () { return sw.skipWaiting(); }));
-    });
-    sw.addEventListener('activate', function (e) {
-      e.waitUntil(caches.keys().then(function (ks) { return Promise.all(ks.filter(function (k) { return k !== CACHE && k.indexOf('acacia-mail-') === 0; }).map(function (k) { return caches.delete(k); })); }).then(function () { return sw.clients.claim(); }));
-    });
-    sw.addEventListener('fetch', function (e) {
-      var r = e.request, u = new URL(r.url);
-      if (r.method !== 'GET' || u.origin !== sw.location.origin) return;
-      e.respondWith(fetch(r).then(function (res) {
-        if (res && res.ok) { var cp = res.clone(); caches.open(CACHE).then(function (c) { c.put(r, cp); }); }
-        return res;
-      }).catch(function () {
-        return caches.match(r, { ignoreSearch: true }).then(function (hit) { return hit || (r.mode === 'navigate' ? caches.match(new URL('index.html', ROOT).href) : Response.error()); });
-      }));
-    });
-  })(self);
-} else {
+/* The service worker now lives in sw.js (same as Acacia Stock Count). */
 (function (w) {
   'use strict';
   w.ACX_APP = 'Mail';
@@ -48,10 +20,10 @@ if (typeof window === 'undefined' && typeof self !== 'undefined' && self.registr
 
   /* ---- Install as an app (PWA): registers this file as the service worker and shows an Install button ---- */
   (function () {
-    var evt = null, swErr = '';
+    var evt = w.__acxEvt || null, swErr = '';
     var standalone = function () { return (w.matchMedia && w.matchMedia('(display-mode: standalone)').matches) || w.navigator.standalone === true; };
     var ios = /iphone|ipad|ipod/i.test(w.navigator.userAgent) && !w.MSStream;
-    function reg() { w.navigator.serviceWorker.register('acacia-mail-bridge.js').catch(function (e) { swErr = String((e && e.message) || e); }); }
+    function reg() { w.navigator.serviceWorker.register('sw.js').catch(function (e) { swErr = String((e && e.message) || e); }); }
     if ('serviceWorker' in w.navigator && /^https?:$/.test(w.location.protocol)) {
       if (document.readyState === 'complete') reg(); else w.addEventListener('load', reg);
     }
@@ -71,11 +43,11 @@ if (typeof window === 'undefined' && typeof self !== 'undefined' && self.registr
       var out = [], go = function (u, base) { try { return new URL(u, base || w.location.href).href; } catch (e) { return u; } };
       if (!w.isSecureContext) out.push('Open the app from an https address. This page is on ' + w.location.protocol + '//' + w.location.host + ', and phones only install https sites.');
       if (!('serviceWorker' in w.navigator)) out.push('This browser cannot run the service worker. Open the app in Chrome.');
-      var link = document.querySelector('link[rel=manifest]'), murl = go(link ? link.getAttribute('href') : 'manifest.json');
+      var link = document.querySelector('link[rel=manifest]'), murl = go(link ? link.getAttribute('href') : 'manifest.webmanifest');
       return fetch(murl, { cache: 'no-store' }).then(function (r) {
-        if (!r.ok) { out.push('manifest.json is missing on the website (HTTP ' + r.status + '). Upload manifest.json to the same folder as index.html.'); return null; }
-        return r.json().then(function (j) { return { j: j, url: r.url }; }, function () { out.push('manifest.json does not load as JSON. The host is probably sending index.html for it; make sure the file is uploaded.'); return null; });
-      }, function () { out.push('Could not reach manifest.json.'); return null; }).then(function (m) {
+        if (!r.ok) { out.push('manifest.webmanifest is missing on the website (HTTP ' + r.status + '). Upload manifest.webmanifest to the same folder as index.html.'); return null; }
+        return r.json().then(function (j) { return { j: j, url: r.url }; }, function () { out.push('manifest.webmanifest does not load as JSON. The host is probably sending index.html for it; make sure the file is uploaded.'); return null; });
+      }, function () { out.push('Could not reach manifest.webmanifest.'); return null; }).then(function (m) {
         var jobs = [];
         if (m) {
           var icons = (m.j.icons || []), has = function (n) { return icons.some(function (i) { return String(i.sizes || '').indexOf(n) > -1; }); };
@@ -85,7 +57,7 @@ if (typeof window === 'undefined' && typeof self !== 'undefined' && self.registr
             jobs.push(fetch(u, { cache: 'no-store' }).then(function (r) { if (!r.ok || !/image\//.test(r.headers.get('content-type') || '')) out.push('Icon not found or not an image: ' + i.src + '. Upload icon-192.png, icon-512.png and icon-maskable-512.png next to index.html.'); }, function () { out.push('Could not load icon ' + i.src + '.'); }));
           });
         }
-        jobs.push(fetch(go('acacia-mail-bridge.js'), { cache: 'no-store' }).then(function (r) { if (!r.ok) out.push('acacia-mail-bridge.js (the service worker) is missing on the website.'); }, function () {}));
+        jobs.push(fetch(go('sw.js'), { cache: 'no-store' }).then(function (r) { if (!r.ok) out.push('sw.js (the service worker) is missing on the website.'); }, function () {}));
         return Promise.all(jobs);
       }).then(function () {
         if (swErr) out.push('The service worker failed to register: ' + swErr);
@@ -106,9 +78,8 @@ if (typeof window === 'undefined' && typeof self !== 'undefined' && self.registr
         w.alert('Everything needed for a real install is in place.\n\nIn Chrome tap the menu (three dots) and choose "Install app". If you only see "Add to Home screen", reload once, wait about 10 seconds and look again. Open the site in Chrome itself, not inside WhatsApp, Facebook or another app\'s browser.');
       });
     };
-    w.addEventListener('beforeinstallprompt', function (e) { e.preventDefault(); evt = e; refresh(); });
+    w.addEventListener('acx-install-ready', function () { evt = w.__acxEvt || null; refresh(); });
     w.addEventListener('appinstalled', function () { evt = null; refresh(); say('Acacia Mail installed.'); });
     if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', refresh); else refresh();
   })();
 })(window);
-}

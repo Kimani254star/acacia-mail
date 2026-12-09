@@ -31,3 +31,10 @@
 - manifest.json now uses start_url "./", scope "./" and id "./" (no index.html redirect problem), and the service worker registers immediately.
 - The Install app button now always shows (home page and dashboard) when the app is not installed. If the phone has not offered a real install, tapping it checks the website and says exactly what is missing (https, manifest.json, icons, service worker) instead of silently making a shortcut.
 - Upload ALL of these next to index.html: manifest.json, icon-192.png, icon-512.png, icon-maskable-512.png, acacia-mail-bridge.js. Open the site in Chrome, remove the old shortcut first, then use Install app.
+
+# Installable the same way as Acacia Stock Count (9 Dec 2026)
+
+- Mail now has its own **sw.js** service worker (it used to be hidden inside acacia-mail-bridge.js, which was also loaded as a normal page script). manifest.json is now **manifest.webmanifest**, and apple-touch-icon.png, favicon-32.png and icon-96.png were added, all matching Stock. The install prompt is captured at the very top of index.html so it is never missed.
+- vercel.json added: sw.js and the manifest are never cached, the manifest is served with the right type. (No strict CSP, because Mail uses inline handlers.)
+- Upload ALL of: sw.js, manifest.webmanifest, vercel.json, icon-96.png, icon-192.png, icon-512.png, icon-maskable-512.png, apple-touch-icon.png, favicon-32.png, index.html, acacia-mail-bridge.js. Delete the old manifest.json. Remove the old home-screen shortcut, open the site in Chrome over https, then tap Install app.
+
