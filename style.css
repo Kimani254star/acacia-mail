@@ -472,6 +472,12 @@ body.density-comfy .navitem{padding-top:11px;padding-bottom:11px}
 .evcard:hover,.upitem:hover{background:var(--paper-2)}
 .evbadges{display:flex;gap:10px;font-size:11.5px;color:var(--ink-soft);margin-top:3px}
 .upitem{font-size:12.5px;padding:4px 6px;border-radius:5px;cursor:pointer}
+#folderModal{position:fixed;inset:0;z-index:320;background:rgba(22,48,42,.45);display:none;align-items:flex-start;justify-content:center;padding:8vh 14px;overflow-y:auto}
+#folderModal.open{display:flex}
+#folderModal .st-card{border:0;padding:16px 18px}
+#folderModal input[type=text],#folderModal textarea{width:100%;padding:7px 9px;border:1px solid var(--line);border-radius:var(--radius);background:var(--paper);color:var(--ink)}
+#folderModal textarea{min-height:84px;resize:vertical}
+#folderModal label.lb{display:block;font-size:10.5px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--ink-soft);margin:10px 0 4px}
 #eventModal{position:fixed;inset:0;z-index:320;background:rgba(22,48,42,.45);display:none;align-items:flex-start;justify-content:center;padding:5vh 14px;overflow-y:auto}
 #eventModal.open{display:flex}
 #eventModal .st-card{border:0;padding:16px 18px}

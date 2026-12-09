@@ -537,7 +537,7 @@
     <aside id="sidebar">
       <div class="composewrap"><button class="btn btn-gold compose" id="composeBtn">✎ Compose</button></div>
       <div id="folders"></div>
-      <div class="navgroup-label">Labels</div>
+      <div class="navgroup-label" style="display:flex;align-items:center">Folders<button type="button" id="newFolderBtn" onclick="openFolderModal()" title="New folder: sort mail from certain people" aria-label="New folder" style="margin-left:auto;font-size:18px;line-height:1;color:inherit;opacity:.85;padding:0 4px">+</button></div>
       <div id="labels"></div>
       <div class="navgroup-label">Storage</div>
       <div class="storage"><div class="bar"><span id="storageBar" style="width:0%"></span></div><span id="storageTxt">0 messages stored</span></div>
@@ -657,6 +657,25 @@
     </div>
   </div>
 </main>
+
+<div id="folderModal" onclick="if(event.target===this)closeFolderModal()">
+  <div class="st-box" style="max-width:480px">
+    <div class="st-head"><b id="fmHead">New folder</b><button class="btn btn-sm" onclick="closeFolderModal()">✕</button></div>
+    <div class="st-card">
+      <label class="lb">Folder name</label>
+      <input type="text" id="fmName" placeholder="e.g. Boss, Suppliers, Mary">
+      <label class="lb">Emails from (one per line)</label>
+      <textarea id="fmSenders" placeholder="mary@company.com&#10;@supplier.com"></textarea>
+      <div class="muted" style="font-size:11.5px;margin-top:6px">Use a full email address, a domain like @company.com, or a name. Their emails show in this folder and also stay in your Inbox.</div>
+      <label class="lb">Colour</label>
+      <input type="color" id="fmColor" value="#3E6B79" style="width:56px;height:32px;padding:0;border:1px solid var(--line);border-radius:6px">
+    </div>
+    <div class="st-foot">
+      <button class="btn btn-gold" onclick="saveFolder()">Save folder</button>
+      <button class="btn" id="fmDelete" style="display:none" onclick="deleteFolder()">Delete folder</button>
+    </div>
+  </div>
+</div>
 
 <div id="eventModal">
   <div class="st-box" style="max-width:560px">

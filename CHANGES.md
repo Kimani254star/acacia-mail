@@ -19,3 +19,9 @@
 # Inbox and Outbox cards on the dashboard top row (9 Dec 2026)
 
 - The top row now has Unread, Inbox, Outbox, Received, Sent and Starred cards (three per row). Inbox shows the total and unread count; Outbox shows how many are waiting and how many were not sent. Both open their folder. File changed: acacia-dashboard.js.
+
+# Folders for mail from certain people (9 Dec 2026)
+
+- The sidebar section "Labels" is now **Folders**, with a **+** button. Create a folder, type the senders (full email, a domain like @company.com, or a name) and their emails show in that folder while **staying in the Inbox**. Existing mail is sorted when you save, and new mail is sorted as it arrives.
+- Click the pencil next to a folder you made to rename it, change the senders or delete it (deleting never removes emails). The built-in labels (Finance, Clients, Urgent, Internal) work as before and you can still add any folder to a message from the reader.
+- Folders sync with your mailbox across devices. Files changed: index.html, script.js, style.css (no new JS file).

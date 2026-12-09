@@ -222,7 +222,7 @@ async function handleLogin(){
 }
 async function handleLogout(){
   await stopSync();
-  clearSession(); CURRENT=null; messages=[]; contacts=[]; tasks=[]; notes=[];
+  clearSession(); CURRENT=null; messages=[]; contacts=[]; tasks=[]; notes=[]; cfolders=[];
   $("#app").classList.remove("ready"); $("#authScreen").style.display="flex";
   $("#loginEmail").value=""; $("#loginPassword").value=""; try{ $("#loginCompany").value=localStorage.getItem("acacia_mail_last_company")||""; }catch(e){} $("#userMenuPanel").classList.remove("open");
   switchAuthTab("login");
@@ -244,29 +244,29 @@ const LABELS=[
   {id:"urgent",name:"Urgent",color:"#93412C"},{id:"internal",name:"Internal",color:"#3E6B79"}
 ];
 
-let CURRENT=null, messages=[], contacts=[], tasks=[], notes=[], events=[], seq=1;
+let CURRENT=null, messages=[], contacts=[], tasks=[], notes=[], events=[], cfolders=[], seq=1;
 let rev=0, lastStr="", dirty=false, pushing=false, pushTimer=null, rtChannel=null;
 let state={folder:"inbox",label:null,open:null,selected:new Set(),query:"",rail:"calendar"};
 let undoStack=null, toastTimer=null, attachments=[];
 
 function mboxKey(){return MBOX_KEY+CURRENT.accountId}
-const snapStr=()=>JSON.stringify({seq,messages,contacts,tasks,notes,events});
+const snapStr=()=>JSON.stringify({seq,messages,contacts,tasks,notes,events,cfolders});
 function setSync(t){ const b=$("#refresh"); if(b) b.title="Refresh — "+t; if(/error|offline/i.test(t)) console.warn("[acacia-mail sync]",t); }
 
 function saveMailbox(){
   if(!CURRENT) return;
   const str=snapStr(), unsynced=str!==lastStr;
-  localStorage.setItem(mboxKey(),JSON.stringify({seq,messages,contacts,tasks,notes,events,rev,unsynced}));
+  localStorage.setItem(mboxKey(),JSON.stringify({seq,messages,contacts,tasks,notes,events,cfolders,rev,unsynced}));
   if(unsynced){ dirty=true; clearTimeout(pushTimer); pushTimer=setTimeout(pushMailbox,800); }
 }
 function loadMailbox(){
   let d=null; try{ d=JSON.parse(localStorage.getItem(mboxKey())||"null"); }catch(e){}
   const c=d||{seq:1,messages:[],contacts:[],tasks:[],notes:[]};
-  seq=c.seq||1; messages=c.messages||[]; contacts=c.contacts||[]; tasks=c.tasks||[]; notes=c.notes||[]; events=(c.events||[]).filter(e=>!(e.del&&Date.now()-(e.upd||0)>60*864e5));
+  seq=c.seq||1; messages=c.messages||[]; contacts=c.contacts||[]; tasks=c.tasks||[]; notes=c.notes||[]; events=(c.events||[]).filter(e=>!(e.del&&Date.now()-(e.upd||0)>60*864e5)); cfolders=c.cfolders||[];
   rev=c.rev||0; dirty=false;
   lastStr=(d&&d.unsynced!==false)?"":snapStr();
 }
-function applyRemote(d){ seq=d.seq||1; messages=d.messages||[]; contacts=d.contacts||[]; tasks=d.tasks||[]; notes=d.notes||[]; events=d.events||[]; }
+function applyRemote(d){ seq=d.seq||1; messages=d.messages||[]; contacts=d.contacts||[]; tasks=d.tasks||[]; notes=d.notes||[]; events=d.events||[]; cfolders=d.cfolders||[]; }
 
 function mergeRemote(rm){
   const key=m=>m.id+"|"+m.date+"|"+m.subject;
@@ -281,12 +281,13 @@ function mergeRemote(rm){
   (rm.tasks||[]).forEach(t=>{ if(!tasks.some(x=>x.t===t.t)) tasks.push(t); });
   (rm.notes||[]).forEach(n=>{ if(!notes.some(x=>x.t===n.t&&x.b===n.b)) notes.push(n); });
   (rm.events||[]).forEach(ev=>{ const i=events.findIndex(x=>x.id===ev.id); if(i<0) events.push(ev); else if((ev.upd||0)>(events[i].upd||0)) events[i]=ev; });
+  (rm.cfolders||[]).forEach(f=>{ const i=cfolders.findIndex(x=>x.id===f.id); if(i<0) cfolders.push(f); else if((f.upd||0)>(cfolders[i].upd||0)) cfolders[i]=f; });
   seq=Math.max(mx,...messages.map(m=>(+m.id||0)+1));
 }
 async function pushMailbox(){
   if(!sb||!CURRENT||pushing||!dirty) return;
   pushing=true; dirty=false;
-  const id=CURRENT.accountId, str=snapStr(), snap={seq,messages,contacts,tasks,notes,events};
+  const id=CURRENT.accountId, str=snapStr(), snap={seq,messages,contacts,tasks,notes,events,cfolders};
   let retry=0;
   try{
     let r;
@@ -519,7 +520,54 @@ const fmt=d=>{const t=new Date(d),n=new Date();
   return t.toDateString()===n.toDateString()
     ? t.toLocaleTimeString([],{hour:"2-digit",minute:"2-digit"})
     : t.toLocaleDateString([],{month:"short",day:"numeric"});};
-const labelOf=id=>LABELS.find(l=>l.id===id);
+/* Folders you create (name + senders). Mail from those senders is shown in the folder AND stays in the Inbox (it is a label, not a move). */
+const LBL=()=>LABELS.concat(cfolders.filter(f=>!f.del).map(f=>({id:f.id,name:f.name,color:f.color||"#3E6B79",custom:true})));
+const labelOf=id=>LBL().find(l=>l.id===id)||{id,name:String(id),color:"#888888"};
+function folderMatch(f,m){ const t=((m.from||"")+" "+(m.addr||"")).toLowerCase(); return (f.senders||[]).some(x=>x&&t.includes(x)); }
+function applyFolderRules(){
+  let ch=false;
+  cfolders.forEach(f=>{ if(f.del||!(f.senders||[]).length) return;
+    messages.forEach(m=>{
+      if(["sent","drafts","outbox","scheduled","trash"].includes(m.folder)) return;
+      if(!m.labels) m.labels=[]; if(!m.fr) m.fr=[];
+      if(m.fr.includes(f.id)) return;           /* each message is checked once per folder, so a label you remove by hand stays removed */
+      m.fr.push(f.id); ch=true;
+      if(folderMatch(f,m)&&!m.labels.includes(f.id)) m.labels.push(f.id);
+    });
+  });
+  return ch;
+}
+let FM=null;
+function openFolderModal(id){
+  const f=id?cfolders.find(x=>x.id===id):null; FM=f?f.id:null;
+  $("#fmHead").textContent=f?"Edit folder":"New folder";
+  $("#fmName").value=f?f.name:""; $("#fmSenders").value=f?(f.senders||[]).join("\n"):""; $("#fmColor").value=f?(f.color||"#3E6B79"):"#3E6B79";
+  $("#fmDelete").style.display=f?"":"none"; $("#folderModal").classList.add("open"); $("#fmName").focus();
+}
+function closeFolderModal(){ $("#folderModal").classList.remove("open"); FM=null; }
+function saveFolder(){
+  const name=$("#fmName").value.trim(); if(!name){ toast("Give the folder a name."); return; }
+  const senders=$("#fmSenders").value.split(/[\n,;]+/).map(x=>x.trim().toLowerCase()).filter(Boolean);
+  if(!senders.length){ toast("Add at least one sender: an email address, a domain like @company.com, or a name."); return; }
+  if(LBL().some(l=>l.name.toLowerCase()===name.toLowerCase()&&l.id!==FM)){ toast("A folder with that name already exists."); return; }
+  const color=$("#fmColor").value||"#3E6B79"; let f=FM&&cfolders.find(x=>x.id===FM);
+  if(f){
+    const changed=(f.senders||[]).join("|")!==senders.join("|");
+    f.name=name; f.color=color; f.senders=senders; f.upd=Date.now();
+    if(changed) messages.forEach(m=>{ m.labels=(m.labels||[]).filter(x=>x!==f.id); m.fr=(m.fr||[]).filter(x=>x!==f.id); });
+  }else{ f={id:"cf_"+Date.now().toString(36)+Math.random().toString(36).slice(2,5),name,color,senders,upd:Date.now()}; cfolders.push(f); }
+  applyFolderRules(); closeFolderModal();
+  const n=messages.filter(m=>m.labels.includes(f.id)&&m.folder!=="trash").length;
+  state.label=f.id; state.open=null; state.selected.clear(); render();
+  toast(`Folder "${f.name}" saved: ${n} email${n===1?"":"s"} found. New mail from these senders will show here and stay in your Inbox.`);
+}
+function deleteFolder(){
+  const f=FM&&cfolders.find(x=>x.id===FM); if(!f) return;
+  if(!confirm(`Delete the folder "${f.name}"? Emails stay in your Inbox; only the folder is removed.`)) return;
+  f.del=true; f.upd=Date.now(); messages.forEach(m=>{ m.labels=(m.labels||[]).filter(x=>x!==f.id); });
+  if(state.label===f.id) state.label=null;
+  closeFolderModal(); render(); toast("Folder deleted.");
+}
 function inFolder(m){
   if(state.label) return m.labels.includes(state.label)&&m.folder!=="trash";
   if(state.folder==="starred") return m.starred&&m.folder!=="trash";
@@ -572,9 +620,9 @@ function renderSidebar(){
     return `<button class="navitem ${active?"active":""}" data-folder="${f.id}"><span>${f.icon}</span><span>${f.name}</span>
       <span class="count">${unread?`<b style="color:#F7EFD8">${unread}</b>`:(set.length||"")}</span></button>`;
   }).join("");
-  $("#labels").innerHTML=LABELS.map(l=>`<button class="navitem ${state.label===l.id?"active":""}" data-label="${l.id}">
+  $("#labels").innerHTML=LBL().map(l=>`<button class="navitem ${state.label===l.id?"active":""}" data-label="${l.id}">
       <span class="dot" style="background:${l.color}"></span><span>${l.name}</span>
-      <span class="count">${messages.filter(m=>m.labels.includes(l.id)).length||""}</span></button>`).join("");
+      <span class="count">${messages.filter(m=>m.labels.includes(l.id)&&m.folder!=="trash").length||""}</span>${l.custom?`<span data-fedit="${l.id}" title="Edit folder" style="margin-left:8px;opacity:.7;font-size:12px">✎</span>`:""}</button>`).join("");
   $("#moveTo").innerHTML=`<option value="">Move to…</option>`+FOLDERS.filter(f=>!["dashboard","starred","all","settings"].includes(f.id))
     .map(f=>`<option value="${f.id}">${f.name}</option>`).join("");
   const used=Math.min(100,messages.length*2);
@@ -585,11 +633,12 @@ function renderSidebar(){
   if(isAdmin()){ const cb=document.createElement("button"); cb.className="navitem"; cb.innerHTML="<span>👥</span><span>Company Sent</span><span class=\"count\"></span>"; cb.onclick=openCoSent; $("#folders").appendChild(cb); }
   $("#labels").querySelectorAll("[data-label]").forEach(b=>b.onclick=()=>{
     state.label=b.dataset.label; state.open=null; state.selected.clear(); render();});
+  $("#labels").querySelectorAll("[data-fedit]").forEach(b=>b.onclick=e=>{ e.stopPropagation(); openFolderModal(b.dataset.fedit); });
 }
 
 function renderList(){
   const items=visible();
-  const viewName=state.label?"Label: "+labelOf(state.label).name:FOLDERS.find(f=>f.id===state.folder).name;
+  const viewName=state.label?(labelOf(state.label).custom?"Folder: ":"Label: ")+labelOf(state.label).name:FOLDERS.find(f=>f.id===state.folder).name;
   $("#viewTitle").textContent=viewName;
   $("#selInfo").textContent=state.selected.size?`${state.selected.size} selected`:`${items.length} conversation${items.length===1?"":"s"}`;
   $("#rows").innerHTML=items.length?items.map(m=>`
@@ -649,7 +698,7 @@ function renderReader(){
       <button class="btn" data-act="archive">Archive</button>
       <button class="btn" data-act="spam">Spam</button>
       <button class="btn" data-act="trash">${m.folder==="trash"?"Restore":"Delete"}</button>
-      <select class="btn" id="rLabel"><option value="">Add label…</option>${LABELS.map(l=>`<option value="${l.id}">${l.name}</option>`).join("")}</select>
+      <select class="btn" id="rLabel"><option value="">Add label…</option>${LBL().map(l=>`<option value="${l.id}">${l.name}</option>`).join("")}</select>
     </div>`;
   $("#backBtn").onclick=()=>{state.open=null; render();};
   $("#rStar").onclick=()=>{m.starred=!m.starred; render();};
@@ -806,6 +855,7 @@ document.addEventListener("keydown",e=>{
 });
 
 function render(){
+  applyFolderRules();
   renderSidebar(); renderList(); renderReader();
   if(window.mailDashSync) mailDashSync();
   settingsSync();
