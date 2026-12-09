@@ -617,9 +617,9 @@
 <script src="acacia-support.js"></script>
 <script src="acacia-sidebar.js"></script>
 
-<div id="settingsModal" onclick="if(event.target===this)closeMailSettings()">
+<main id="settingsPane">
   <div class="st-box">
-    <div class="st-head"><b>⚙ Mail settings</b><button class="btn btn-sm" onclick="closeMailSettings()">✕ Close</button></div>
+    <div class="st-head"><b>⚙ Mail settings</b></div>
     <div class="st-grid">
       
       <div class="st-card" style="padding:0;border:0;background:transparent"><div data-acacia-appearance></div></div>
@@ -651,13 +651,12 @@
       </div>
     </div>
     <div class="st-foot">
-      <button class="btn btn-gold" onclick="closeMailSettings()">Done</button>
       <button class="btn" onclick="exportMailSettings()">⬇ Export settings</button>
       <button class="btn" onclick="resetMailSettings()">Reset defaults</button>
       <span class="note">Saved automatically on this device.</span>
     </div>
   </div>
-</div>
+</main>
 
 <div id="eventModal">
   <div class="st-box" style="max-width:560px">

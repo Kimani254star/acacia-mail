@@ -11,6 +11,11 @@
 - No new JS file: acacia-mail-bridge.js also acts as the service worker (network-first cache, so new versions always win and the app opens offline). acacia-dashboard.js got the panels, install button and shortcut handling.
 - Needs https (or localhost) to install.
 
-# Settings moved to the sidebar (9 Dec 2026)
+# Settings is now a sub-module (9 Dec 2026)
 
-- The Settings gear is removed from the top bar and is now a Settings item in the left sidebar, right after All Mail. Files changed: index.html (top bar button removed), script.js (renderSidebar adds the item).
+- The Settings gear is removed from the top bar. Settings is now an item in the left sidebar after All Mail and opens as a full page in the main area, like Dashboard and the other sub-modules (no pop-up). The Close and Done buttons are gone; click any folder to leave it. Export settings and Reset defaults stay at the bottom.
+- Files changed: index.html (top bar button removed, settings window became the #settingsPane page), script.js (Settings added to the folder list, settingsSync() shows the page), style.css (page styles).
+
+# Inbox and Outbox cards on the dashboard top row (9 Dec 2026)
+
+- The top row now has Unread, Inbox, Outbox, Received, Sent and Starred cards (three per row). Inbox shows the total and unread count; Outbox shows how many are waiting and how many were not sent. Both open their folder. File changed: acacia-dashboard.js.

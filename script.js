@@ -236,7 +236,8 @@ const FOLDERS=[
   {id:"sent",name:"Sent",icon:"📤"},{id:"drafts",name:"Drafts",icon:"✎"},
   {id:"scheduled",name:"Scheduled",icon:"🕒"},{id:"outbox",name:"Outbox",icon:"📡"},
   {id:"spam",name:"Spam",icon:"⊘"},{id:"trash",name:"Trash",icon:"🗑"},
-  {id:"archive",name:"Archive",icon:"🗄"},{id:"all",name:"All Mail",icon:"📚"}
+  {id:"archive",name:"Archive",icon:"🗄"},{id:"all",name:"All Mail",icon:"📚"},
+  {id:"settings",name:"Settings",icon:"⚙"}
 ];
 const LABELS=[
   {id:"finance",name:"Finance",color:"#2F6B45"},{id:"clients",name:"Clients",color:"#B98A2E"},
@@ -574,14 +575,13 @@ function renderSidebar(){
   $("#labels").innerHTML=LABELS.map(l=>`<button class="navitem ${state.label===l.id?"active":""}" data-label="${l.id}">
       <span class="dot" style="background:${l.color}"></span><span>${l.name}</span>
       <span class="count">${messages.filter(m=>m.labels.includes(l.id)).length||""}</span></button>`).join("");
-  $("#moveTo").innerHTML=`<option value="">Move to…</option>`+FOLDERS.filter(f=>!["dashboard","starred","all"].includes(f.id))
+  $("#moveTo").innerHTML=`<option value="">Move to…</option>`+FOLDERS.filter(f=>!["dashboard","starred","all","settings"].includes(f.id))
     .map(f=>`<option value="${f.id}">${f.name}</option>`).join("");
   const used=Math.min(100,messages.length*2);
   $("#storageBar").style.width=used+"%";
   $("#storageTxt").textContent=`${messages.length} message${messages.length===1?"":"s"} stored`;
   $("#folders").querySelectorAll("[data-folder]").forEach(b=>b.onclick=()=>{
     state.folder=b.dataset.folder; state.label=null; state.open=null; state.selected.clear(); render();});
-  { const sb=document.createElement("button"); sb.className="navitem"; sb.id="settingsNav"; sb.title="Settings"; sb.innerHTML="<span>⚙</span><span>Settings</span><span class=\"count\"></span>"; sb.onclick=()=>openMailSettings(); $("#folders").appendChild(sb); }
   if(isAdmin()){ const cb=document.createElement("button"); cb.className="navitem"; cb.innerHTML="<span>👥</span><span>Company Sent</span><span class=\"count\"></span>"; cb.onclick=openCoSent; $("#folders").appendChild(cb); }
   $("#labels").querySelectorAll("[data-label]").forEach(b=>b.onclick=()=>{
     state.label=b.dataset.label; state.open=null; state.selected.clear(); render();});
@@ -808,6 +808,7 @@ document.addEventListener("keydown",e=>{
 function render(){
   renderSidebar(); renderList(); renderReader();
   if(window.mailDashSync) mailDashSync();
+  settingsSync();
   const unread=messages.filter(m=>m.folder==="inbox"&&!m.read).length;
   const badge=$("#notifCount"); badge.textContent=unread; badge.style.display=unread?"flex":"none";
   saveMailbox();
@@ -999,9 +1000,18 @@ function exportMailSettings(){
   const blob=new Blob([JSON.stringify(getMailSettings(),null,2)],{type:"application/json"});
   const l=document.createElement("a"); l.href=URL.createObjectURL(blob); l.download="acacia-mail-settings.json"; l.click();
 }
-function openMailSettings(){ applyMailSettings(); document.getElementById("settingsModal").classList.add("open"); }
-function closeMailSettings(){ document.getElementById("settingsModal").classList.remove("open"); }
-document.addEventListener("keydown",e=>{ if(e.key==="Escape") closeMailSettings(); });
+/* Settings is a sub-module page (like Dashboard): it opens in the main area from the left sidebar, not as a pop-up */
+function openMailSettings(){ state.folder="settings"; state.label=null; state.open=null; state.selected.clear(); render(); }
+function closeMailSettings(){ if(state.folder==="settings"){ state.folder="inbox"; render(); } }
+function settingsSync(){
+  const sp=document.getElementById("settingsPane"), lp=document.getElementById("listPane"); if(!sp||!lp) return;
+  if(sp.parentNode!==lp.parentNode) lp.parentNode.insertBefore(sp,lp.nextSibling);
+  const on=state.folder==="settings"&&!state.label&&!state.open, was=sp.classList.contains("on");
+  sp.classList.toggle("on",on);
+  if(!on) return;
+  lp.style.display="none"; const rd=document.getElementById("reader"); if(rd) rd.style.display="none";
+  if(!was){ applyMailSettings(); sp.scrollTop=0; }
+}
 (function(){
   const p=document.getElementById("stPresets");
   if(p) MAIL_SB_PRESETS.forEach(c=>{ const b=document.createElement("button"); b.type="button"; b.style.background=c; b.title=c;
