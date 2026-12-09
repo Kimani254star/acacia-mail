@@ -25,3 +25,9 @@
 - The sidebar section "Labels" is now **Folders**, with a **+** button. Create a folder, type the senders (full email, a domain like @company.com, or a name) and their emails show in that folder while **staying in the Inbox**. Existing mail is sorted when you save, and new mail is sorted as it arrives.
 - Click the pencil next to a folder you made to rename it, change the senders or delete it (deleting never removes emails). The built-in labels (Finance, Clients, Urgent, Internal) work as before and you can still add any folder to a message from the reader.
 - Folders sync with your mailbox across devices. Files changed: index.html, script.js, style.css (no new JS file).
+
+# Phone install: real app instead of a shortcut (9 Dec 2026)
+
+- manifest.json now uses start_url "./", scope "./" and id "./" (no index.html redirect problem), and the service worker registers immediately.
+- The Install app button now always shows (home page and dashboard) when the app is not installed. If the phone has not offered a real install, tapping it checks the website and says exactly what is missing (https, manifest.json, icons, service worker) instead of silently making a shortcut.
+- Upload ALL of these next to index.html: manifest.json, icon-192.png, icon-512.png, icon-maskable-512.png, acacia-mail-bridge.js. Open the site in Chrome, remove the old shortcut first, then use Install app.

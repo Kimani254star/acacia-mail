@@ -48,14 +48,16 @@ if (typeof window === 'undefined' && typeof self !== 'undefined' && self.registr
 
   /* ---- Install as an app (PWA): registers this file as the service worker and shows an Install button ---- */
   (function () {
-    var evt = null, standalone = function () { return (w.matchMedia && w.matchMedia('(display-mode: standalone)').matches) || w.navigator.standalone === true; };
+    var evt = null, swErr = '';
+    var standalone = function () { return (w.matchMedia && w.matchMedia('(display-mode: standalone)').matches) || w.navigator.standalone === true; };
     var ios = /iphone|ipad|ipod/i.test(w.navigator.userAgent) && !w.MSStream;
+    function reg() { w.navigator.serviceWorker.register('acacia-mail-bridge.js').catch(function (e) { swErr = String((e && e.message) || e); }); }
     if ('serviceWorker' in w.navigator && /^https?:$/.test(w.location.protocol)) {
-      w.addEventListener('load', function () { w.navigator.serviceWorker.register('acacia-mail-bridge.js').catch(function () {}); });
+      if (document.readyState === 'complete') reg(); else w.addEventListener('load', reg);
     }
-    function say(t) { try { if (typeof w.toast === 'function') { w.toast(t); return; } } catch (e) {} w.alert(t); }
+    function say(t) { try { if (typeof w.toast === 'function' && t.length < 120) { w.toast(t); return; } } catch (e) {} w.alert(t); }
     function refresh() {
-      var can = !standalone() && (!!evt || ios);
+      var can = !standalone();
       var b = document.getElementById('acxInstallHome');
       if (can && !b) {
         var box = document.querySelector('#homePage .hp-actions'), ref = box && box.querySelector('.hp-signin');
@@ -64,11 +66,45 @@ if (typeof window === 'undefined' && typeof self !== 'undefined' && self.registr
       if (b) b.style.display = can ? '' : 'none';
       try { if (typeof w.mailDashSync === 'function') w.mailDashSync(); } catch (e) {}
     }
-    w.acxCanInstall = function () { return !standalone() && (!!evt || ios); };
+    /* finds what stops the phone from offering a real install (it then only offers a shortcut) */
+    function check() {
+      var out = [], go = function (u, base) { try { return new URL(u, base || w.location.href).href; } catch (e) { return u; } };
+      if (!w.isSecureContext) out.push('Open the app from an https address. This page is on ' + w.location.protocol + '//' + w.location.host + ', and phones only install https sites.');
+      if (!('serviceWorker' in w.navigator)) out.push('This browser cannot run the service worker. Open the app in Chrome.');
+      var link = document.querySelector('link[rel=manifest]'), murl = go(link ? link.getAttribute('href') : 'manifest.json');
+      return fetch(murl, { cache: 'no-store' }).then(function (r) {
+        if (!r.ok) { out.push('manifest.json is missing on the website (HTTP ' + r.status + '). Upload manifest.json to the same folder as index.html.'); return null; }
+        return r.json().then(function (j) { return { j: j, url: r.url }; }, function () { out.push('manifest.json does not load as JSON. The host is probably sending index.html for it; make sure the file is uploaded.'); return null; });
+      }, function () { out.push('Could not reach manifest.json.'); return null; }).then(function (m) {
+        var jobs = [];
+        if (m) {
+          var icons = (m.j.icons || []), has = function (n) { return icons.some(function (i) { return String(i.sizes || '').indexOf(n) > -1; }); };
+          if (!has('192') || !has('512')) out.push('The manifest needs 192x192 and 512x512 icons.');
+          icons.slice(0, 3).forEach(function (i) {
+            var u = go(i.src, m.url);
+            jobs.push(fetch(u, { cache: 'no-store' }).then(function (r) { if (!r.ok || !/image\//.test(r.headers.get('content-type') || '')) out.push('Icon not found or not an image: ' + i.src + '. Upload icon-192.png, icon-512.png and icon-maskable-512.png next to index.html.'); }, function () { out.push('Could not load icon ' + i.src + '.'); }));
+          });
+        }
+        jobs.push(fetch(go('acacia-mail-bridge.js'), { cache: 'no-store' }).then(function (r) { if (!r.ok) out.push('acacia-mail-bridge.js (the service worker) is missing on the website.'); }, function () {}));
+        return Promise.all(jobs);
+      }).then(function () {
+        if (swErr) out.push('The service worker failed to register: ' + swErr);
+        if (!('serviceWorker' in w.navigator)) return out;
+        return w.navigator.serviceWorker.getRegistration().then(function (rg) {
+          if (!rg) out.push('The service worker is not registered yet. Reload the page once, wait a few seconds and try again.');
+          else if (!rg.active) out.push('The service worker is still starting. Wait a few seconds and try again.');
+          return out;
+        }, function () { return out; });
+      });
+    }
+    w.acxCanInstall = function () { return !standalone(); };
     w.acxInstallApp = function () {
       if (evt) { var e = evt; evt = null; e.prompt(); (e.userChoice || Promise.resolve()).then(function () { refresh(); }); return; }
-      if (ios) say('To install: tap the Share button in Safari, then "Add to Home Screen".');
-      else say('To install, open the browser menu and choose "Install app" (or "Add to Home screen").');
+      if (ios) { say('To install: tap the Share button in Safari, then "Add to Home Screen".'); return; }
+      check().then(function (out) {
+        if (out.length) { w.alert('This phone is only offering a shortcut because:\n\n- ' + out.join('\n- ') + '\n\nFix that, reload, and tap Install app again.'); return; }
+        w.alert('Everything needed for a real install is in place.\n\nIn Chrome tap the menu (three dots) and choose "Install app". If you only see "Add to Home screen", reload once, wait about 10 seconds and look again. Open the site in Chrome itself, not inside WhatsApp, Facebook or another app\'s browser.');
+      });
     };
     w.addEventListener('beforeinstallprompt', function (e) { e.preventDefault(); evt = e; refresh(); });
     w.addEventListener('appinstalled', function () { evt = null; refresh(); say('Acacia Mail installed.'); });
