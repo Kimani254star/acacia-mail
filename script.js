@@ -581,6 +581,7 @@ function renderSidebar(){
   $("#storageTxt").textContent=`${messages.length} message${messages.length===1?"":"s"} stored`;
   $("#folders").querySelectorAll("[data-folder]").forEach(b=>b.onclick=()=>{
     state.folder=b.dataset.folder; state.label=null; state.open=null; state.selected.clear(); render();});
+  { const sb=document.createElement("button"); sb.className="navitem"; sb.id="settingsNav"; sb.title="Settings"; sb.innerHTML="<span>⚙</span><span>Settings</span><span class=\"count\"></span>"; sb.onclick=()=>openMailSettings(); $("#folders").appendChild(sb); }
   if(isAdmin()){ const cb=document.createElement("button"); cb.className="navitem"; cb.innerHTML="<span>👥</span><span>Company Sent</span><span class=\"count\"></span>"; cb.onclick=openCoSent; $("#folders").appendChild(cb); }
   $("#labels").querySelectorAll("[data-label]").forEach(b=>b.onclick=()=>{
     state.label=b.dataset.label; state.open=null; state.selected.clear(); render();});

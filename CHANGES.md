@@ -10,3 +10,7 @@
 - Acacia Mail is now installable (PWA): manifest.json, icon-192.png, icon-512.png, icon-maskable-512.png, theme-color and Apple meta tags in index.html. An Install app button shows on the home page and on the dashboard when the browser allows it (iPhone shows the Add to Home Screen steps). Home-screen shortcuts open Inbox and Outbox.
 - No new JS file: acacia-mail-bridge.js also acts as the service worker (network-first cache, so new versions always win and the app opens offline). acacia-dashboard.js got the panels, install button and shortcut handling.
 - Needs https (or localhost) to install.
+
+# Settings moved to the sidebar (9 Dec 2026)
+
+- The Settings gear is removed from the top bar and is now a Settings item in the left sidebar, right after All Mail. Files changed: index.html (top bar button removed), script.js (renderSidebar adds the item).
