@@ -418,6 +418,55 @@ function fmtBody(t){
 
 const BOOKS_QUEUE_KEY="acacia_books_to_mail";
 const coSlug=s=>String(s||"").toLowerCase().replace(/[^a-z0-9]/g,"");
+/* ---- Mail hub: mail sent from Books / other apps is filed as Sent, Outbox or Inbox (no mail domain needed) ---- */
+let dirSet=new Set(), dirAt=0;
+const meEmail=()=>String((CURRENT&&CURRENT.email)||"").trim().toLowerCase();
+async function loadDirectory(force){
+  const co=mailCoKey(); if(!CURRENT||!co) return;
+  if(!force&&Date.now()-dirAt<60000) return; dirAt=Date.now();
+  try{
+    const r=await fetch(SUPA_URL+"/rest/v1/acacia_mail_directory?select=email&company_id=eq."+encodeURIComponent(co),{headers:{apikey:SUPA_KEY,Authorization:"Bearer "+SUPA_KEY}});
+    if(r.ok){ (await r.json()).forEach(x=>dirSet.add(String(x.email||"").trim().toLowerCase())); }
+  }catch(e){}
+  dirSet.add(meEmail());
+}
+async function registerInDirectory(){
+  const co=mailCoKey(); if(!CURRENT||!co||!meEmail()) return;
+  try{
+    await fetch(SUPA_URL+"/rest/v1/acacia_mail_directory?on_conflict=company_id,email",{method:"POST",keepalive:true,
+      headers:{apikey:SUPA_KEY,Authorization:"Bearer "+SUPA_KEY,"Content-Type":"application/json",Prefer:"resolution=merge-duplicates,return=minimal"},
+      body:JSON.stringify({company_id:co,email:meEmail(),name:CURRENT.name||meEmail(),last_seen:new Date().toISOString()})});
+  }catch(e){}
+}
+const NO_DOMAIN="No mail domain yet. Delivered only to people with an Acacia account in this company. Not delivered to: ";
+/* x = {bid,fromName,fromEmail,to,cc,bcc,subject,body,time}. Returns true when it was filed in this mailbox. */
+function fileQueued(x){
+  if(!x||!x.bid||messages.some(m=>m.bid===x.bid)) return false;
+  const me=meEmail(), from=String(x.fromEmail||"").trim().toLowerCase();
+  const rc=[...new Set([...addrList(x.to),...addrList(x.cc),...addrList(x.bcc)])];
+  const base={from:x.fromName||x.fromEmail||"Acacia",addr:x.fromEmail||"",to:x.to||"",cc:x.cc||"",bcc:x.bcc||"",
+    subject:x.subject||"(no subject)",preview:String(x.body||"").replace(/\s+/g," ").slice(0,90),body:fmtBody(x.body),
+    date:new Date(x.time||Date.now()).toISOString(),bid:x.bid,viaHub:1};
+  if(!from){ messages.push(M(Object.assign(base,{folder:"drafts",read:true}))); return true; }          /* old rows with no sender: keep as draft */
+  if(from===me){
+    const ext=rc.filter(e=>e!==me&&!dirSet.has(e));
+    if(!rc.length||ext.length) messages.push(M(Object.assign(base,{folder:"outbox",read:true,err:rc.length?NO_DOMAIN+ext.join(", "):"No recipient."})));
+    else messages.push(M(Object.assign(base,{folder:"sent",read:true})));
+    return true;
+  }
+  if(rc.includes(me)){ messages.push(M(Object.assign(base,{folder:"inbox",read:false,bcc:""}))); return true; }
+  return false;
+}
+/* an Outbox item waiting for people who had no account yet moves to Sent once all of them have one */
+function reconcileOutbox(){
+  let n=0;
+  messages.forEach(m=>{
+    if(m.folder!=="outbox"||!m.viaHub||!String(m.err||"").startsWith("No mail domain yet")) return;
+    const me=meEmail(), rc=[...new Set([...addrList(m.to),...addrList(m.cc),...addrList(m.bcc)])].filter(e=>e!==me);
+    if(rc.length&&rc.every(e=>dirSet.has(e))){ m.folder="sent"; m.err=""; n++; }
+  });
+  return n;
+}
 function pullBooksDrafts(){
   if(!CURRENT) return;
   let q=[]; try{ q=JSON.parse(localStorage.getItem(BOOKS_QUEUE_KEY)||"[]")||[]; }catch(e){ return; }
@@ -425,14 +474,10 @@ function pullBooksDrafts(){
   const mine=coSlug(CURRENT.company), keep=[]; let added=0;
   q.forEach(x=>{
     if(!x||coSlug(x.company||x.slug)!==mine){ keep.push(x); return; }
-    if(messages.some(m=>m.bid===x.bid)) return;
-    messages.push(M({from:x.fromName||x.fromEmail||"Acacia Books",addr:x.fromEmail||"",to:x.to||"",cc:x.cc||"",bcc:x.bcc||"",
-      subject:x.subject||"(no subject)",preview:String(x.body||"").replace(/\s+/g," ").slice(0,90),
-      body:fmtBody(x.body),date:new Date(x.time||Date.now()).toISOString(),folder:"drafts",read:true,bid:x.bid}));
-    added++;
+    if(fileQueued(x)) added++;
   });
   localStorage.setItem(BOOKS_QUEUE_KEY,JSON.stringify(keep));
-  if(added){ saveMailbox(); renderRail(); render(); toast(added+" draft"+(added>1?"s":"")+" from Acacia Books"); }
+  if(added){ saveMailbox(); renderRail(); render(); toast(added+" message"+(added>1?"s":"")+" from Acacia Books"); }
 }
 window.addEventListener("storage",e=>{ if(e.key===BOOKS_QUEUE_KEY) pullBooksDrafts(); });
 try{ new BroadcastChannel("acacia_books_mail").onmessage=()=>pullBooksDrafts(); }catch(e){}
@@ -452,6 +497,7 @@ function enterApp(user,opts){
   $("#q").value=""; renderRail(); render();
   if(!opts.noSync) startSync();
   mailHeartbeat();
+  registerInDirectory();
   startQueuePolling();
   setTimeout(runDeepLink,150);
 }
@@ -854,6 +900,7 @@ function runDeepLink(){
       preview:DEEP.body.replace(/\s+/g," ").slice(0,90),body:fmtBody(DEEP.body),date:new Date().toISOString(),folder:"drafts",read:true,bid:DEEP.uid}); messages.push(m); saveMailbox(); } }
   DEEP.done=true;
   try{ history.replaceState(null,"",location.pathname); }catch(e){}
+  if(DEEP.bid&&m.folder!=="drafts"){ state.folder=m.folder; state.open=m.id; m.read=true; render(); return; }
   state.folder="drafts"; render();
   openComposer({to:m.to==="(no recipient)"?"":m.to,cc:m.cc,bcc:m.bcc,subject:m.subject,body:m.body,draftId:m.id});
 }
@@ -871,22 +918,19 @@ function seenBids(){ try{ return new Set(JSON.parse(localStorage.getItem(seenKey
 async function pullMailQueueFromCloud(){
   const co=mailCoKey(); if(!CURRENT||!co) return;
   try{
-    const r=await fetch(SUPA_URL+"/rest/v1/acacia_mail_queue?select=*&order=created_at.asc&company_id=eq."+encodeURIComponent(co),
+    await loadDirectory();
+    const r=await fetch(SUPA_URL+"/rest/v1/acacia_mail_queue?select=*&order=created_at.desc&limit=500&company_id=eq."+encodeURIComponent(co),
       { headers:{ apikey:SUPA_KEY, Authorization:"Bearer "+SUPA_KEY } });
     if(!r.ok) return;
-    const rows=await r.json(); if(!rows.length) return;
-
+    const rows=(await r.json()).reverse();
     const seen=seenBids(); let added=0;
     rows.forEach(x=>{
       if(seen.has(x.bid)) return; seen.add(x.bid);
-      if(messages.some(m=>m.bid===x.bid)) return;
-      messages.push(M({from:x.from_name||x.from_email||"Acacia Books",addr:x.from_email||"",to:x.to||"",cc:x.cc||"",bcc:x.bcc||"",
-        subject:x.subject||"(no subject)",preview:String(x.body||"").replace(/\s+/g," ").slice(0,90),
-        body:fmtBody(x.body),date:new Date(x.created_at||Date.now()).toISOString(),folder:"drafts",read:true,bid:x.bid}));
-      added++;
+      if(fileQueued({bid:x.bid,fromName:x.from_name,fromEmail:x.from_email,to:x.to,cc:x.cc,bcc:x.bcc,subject:x.subject,body:x.body,time:x.created_at})) added++;
     });
-    try{ localStorage.setItem(seenKey(),JSON.stringify([...seen].slice(-500))); }catch(e){}
-    if(added){ saveMailbox(); renderRail(); render(); toast(added+" draft"+(added>1?"s":"")+" for "+(CURRENT.company||"your company")); }
+    try{ localStorage.setItem(seenKey(),JSON.stringify([...seen].slice(-1000))); }catch(e){}
+    const moved=reconcileOutbox();
+    if(added||moved){ saveMailbox(); renderRail(); render(); if(added) toast(added+" new message"+(added>1?"s":"")+" from "+(CURRENT.company||"your company")); }
   }catch(e){ console.warn("[mail cloud]", e); }
 }
 let queueTimer=null;
