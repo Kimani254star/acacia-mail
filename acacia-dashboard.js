@@ -117,12 +117,12 @@
     var kpis = '<div class="dz-kpis">' +
       kpi({ lime: 1, icon: 'envelope', label: 'Unread', go: 'inbox', value: String(unread.length), chip: unread.length ? '<span class="dz-chip down"><i class="fa-solid fa-caret-down"></i> To read</span>' : '<span class="dz-chip up"><i class="fa-solid fa-check"></i> Inbox zero</span>', sub: 'of ' + inbox.length + ' in your inbox' }) +
       kpi({ icon: 'inbox', label: 'Received', go: 'inbox', value: String(rcIn), chip: chip(rcIn, rcPrev), sub: vs, spark: spark(recvEv, R, '#2e9e47') }) +
-      kpi({ icon: 'paper-plane', label: 'Sent', go: 'sent', value: String(snIn), chip: chip(snIn, snPrev), sub: count('drafts') + ' drafts \u00b7 ' + count('scheduled') + ' scheduled', spark: spark(sentEv, R, '#2e9e47') }) +
+      kpi({ icon: 'paper-plane', label: 'Sent', go: 'sent', value: String(snIn), chip: chip(snIn, snPrev), sub: count('outbox') + ' in outbox \u00b7 ' + count('drafts') + ' drafts \u00b7 ' + count('scheduled') + ' scheduled', spark: spark(sentEv, R, '#2e9e47') }) +
       kpi({ icon: 'star', label: 'Starred', go: 'starred', value: String(starred.length), chip: '<span class="dz-chip flat"><i class="fa-solid fa-paperclip"></i> ' + withFiles + ' with files</span>', sub: 'flagged messages' }) + '</div>';
 
     var act = card('Mail activity', '<b class="dz-big">' + evIn + '</b> messages ' + chip(evIn, evPrev) + ' <span class="dz-key"><i class="cur"></i>This period <i class="prev"></i>Previous</span>', ['inbox', 'Open inbox'], actChart(ev, R), 'rev');
 
-    var fl = [['inbox', 'Inbox'], ['sent', 'Sent'], ['drafts', 'Drafts'], ['scheduled', 'Scheduled'], ['archive', 'Archive'], ['spam', 'Spam']].map(function (f) { return { id: f[0], n: f[1], c: count(f[0]) }; });
+    var fl = [['inbox', 'Inbox'], ['sent', 'Sent'], ['outbox', 'Outbox'], ['drafts', 'Drafts'], ['scheduled', 'Scheduled'], ['archive', 'Archive'], ['spam', 'Spam']].map(function (f) { return { id: f[0], n: f[1], c: count(f[0]) }; });
     var fmax = Math.max.apply(null, fl.map(function (x) { return x.c; }).concat([1]));
     var total = fl.reduce(function (s, x) { return s + x.c; }, 0);
     var readRate = inbox.length ? Math.round((inbox.length - unread.length) / inbox.length * 100) : 100;
@@ -130,10 +130,16 @@
       '<div class="dz-stg">' + (total ? fl.map(function (x) { return '<div class="dz-sr"><div class="dz-st"><span>' + x.n + '</span><b>' + x.c + (x.id === 'inbox' && unread.length ? '<small>' + unread.length + ' unread</small>' : '') + '</b></div><div class="dz-bar"><i style="width:' + (x.c ? Math.max(4, Math.round(x.c / fmax * 100)) : 0) + '%"></i></div></div>'; }).join('') : '<div class="dz-empty" style="color:#9da398">No mail yet. Compose a message to see it here.</div>') + '</div>' +
       '<div class="dz-conv"><span>Read rate</span><b>' + readRate + '%</b><small>' + (inbox.length - unread.length) + ' of ' + inbox.length + ' read</small></div>', 'dark');
 
-    var unrows = unread.slice().sort(function (a, b) { return new Date(b.date) - new Date(a.date); }).slice(0, 5);
-    var ua = card('Unread messages', 'Waiting in your inbox', ['unread', 'View unread'], unrows.length ? unrows.map(function (m) {
-      return '<div class="dz-row" ' + rb('dzOpen(' + m.id + ')') + '><span class="dz-av">' + E(ini(who(m))) + '</span><div class="dz-rm"><b>' + E(m.subject || '(no subject)') + '</b><small>' + E(who(m)) + ' \u00b7 ' + E(fmt(m.date)) + '</small></div>' + (m.attachments && m.attachments.length ? '<span class="dz-tag today"><i class="fa-solid fa-paperclip"></i></span>' : '') + '</div>';
-    }).join('') : '<div class="dz-empty">You are all caught up. No unread messages.</div>');
+    var inrows = inbox.slice().sort(function (a, b) { return new Date(b.date) - new Date(a.date); }).slice(0, 6);
+    var ua = card('Inbox', unread.length + ' unread \u00b7 ' + inbox.length + ' total', ['inbox', 'Open inbox'], inrows.length ? inrows.map(function (m) {
+      return '<div class="dz-row" ' + rb('dzOpen(' + m.id + ')') + '><span class="dz-av">' + E(ini(who(m))) + '</span><div class="dz-rm"><b' + (m.read ? ' style="font-weight:500"' : '') + '>' + E(m.subject || '(no subject)') + '</b><small>' + E(who(m)) + ' \u00b7 ' + E(fmt(m.date)) + '</small></div>' + (m.attachments && m.attachments.length ? '<span class="dz-tag today"><i class="fa-solid fa-paperclip"></i></span>' : '') + (m.read ? '' : '<span class="dz-tag kEmail">New</span>') + '</div>';
+    }).join('') : '<div class="dz-empty">Your inbox is empty.</div>');
+
+    var outAll = msgs.filter(function (m) { return m.folder === 'outbox'; }).sort(function (a, b) { return new Date(b.date) - new Date(a.date); });
+    var outFail = outAll.filter(function (m) { return m.err; }).length;
+    var oba = card('Outbox', outAll.length ? outAll.length + ' waiting to send' + (outFail ? ' \u00b7 ' + outFail + ' not sent' : '') : 'Nothing waiting to send', ['outbox', 'Open outbox'], outAll.length ? outAll.slice(0, 6).map(function (m) {
+      return '<div class="dz-row" ' + rb('dzOpen(' + m.id + ')') + '><span class="dz-ri"><i class="fa-solid fa-' + (m.err ? 'triangle-exclamation' : 'paper-plane') + '"></i></span><div class="dz-rm"><b>' + E(m.subject || '(no subject)') + '</b><small>' + E('To ' + (m.to || '\u2014')) + ' \u00b7 ' + E(fmt(m.date)) + (m.err ? ' \u00b7 ' + E(m.err) : '') + '</small></div><span class="dz-tag ' + (m.err ? 'over' : 'soon') + '">' + (m.err ? 'Not sent' : 'Sending') + '</span></div>';
+    }).join('') : '<div class="dz-empty">Outbox is empty. Everything has been delivered.</div>');
 
     var rec = ev.slice().sort(function (a, b) { return new Date(b.m.date) - new Date(a.m.date); }).slice(0, 5);
     var ra = card('Recent activity', 'Messages sent and received', ['all', 'View all'], rec.length ? rec.map(function (x) {
@@ -149,7 +155,7 @@
 
     var openTasks = ((typeof tasks !== 'undefined' && tasks) || []).filter(function (t) { return !t.d; }).length;
     var nContacts = ((typeof contacts !== 'undefined' && contacts) || []).length;
-    var ops = [['drafts', 'pen-to-square', 'Drafts', count('drafts')], ['scheduled', 'clock', 'Scheduled to send', count('scheduled')], ['rail:contacts', 'address-book', 'Contacts', nContacts], ['rail:tasks', 'list-check', 'Open tasks', openTasks]];
+    var ops = [['outbox', 'tower-broadcast', 'Outbox', count('outbox')], ['drafts', 'pen-to-square', 'Drafts', count('drafts')], ['scheduled', 'clock', 'Scheduled to send', count('scheduled')], ['rail:contacts', 'address-book', 'Contacts', nContacts], ['rail:tasks', 'list-check', 'Open tasks', openTasks]];
     var oa = card('Mailbox overview', 'Everything else in Acacia Mail', null, ops.map(function (o) {
       return '<div class="dz-row" ' + rb('dzGo(\'' + o[0] + '\')') + '><span class="dz-ri"><i class="fa-solid fa-' + o[1] + '"></i></span><div class="dz-rm"><b>' + o[2] + '</b></div><div class="dz-rr"><b>' + o[3] + '</b></div></div>';
     }).join(''));
@@ -160,8 +166,8 @@
     var pills = [['7', '7D'], ['30', '30D'], ['90', '90D'], ['365', '12M'], ['custom', 'Custom']].map(function (s) { return '<button class="' + (P.key === s[0] ? 'on' : '') + '" aria-pressed="' + (P.key === s[0]) + '" onclick="dzP(\'' + s[0] + '\')">' + s[1] + '</button>'; }).join('');
     var cust = P.key === 'custom' ? '<div class="dz-cust"><input type="date" id="dzFrom" aria-label="From date" value="' + P.from + '" onchange="dzC()"><span>to</span><input type="date" id="dzTo" aria-label="To date" value="' + P.to + '" onchange="dzC()"></div>' : '';
     host.innerHTML = '<div class="dz"><div class="dz-head"><div class="dz-hl"><div class="dz-eye"><i></i>' + E(dstr) + ' \u00b7 ' + unread.length + ' unread</div><h1>' + greet + ', <em>' + E(first) + '</em></h1><p>Here\'s how mail is moving at ' + E(co) + ' ' + label + '.</p></div>' +
-      '<div class="dz-hr"><div class="dz-range" role="group" aria-label="Period">' + pills + '</div><button class="dz-btn" onclick="dzExport()"><i class="fa-solid fa-download"></i> Export</button><button class="dz-btn lime" onclick="dzGo(\'compose\')"><i class="fa-solid fa-pen"></i> Compose</button></div></div>' + cust + kpis +
-      '<div class="dz-g a">' + act + wp + '</div><div class="dz-g b">' + ua + ra + ta + '</div><div class="dz-g c">' + oa + qa + '</div></div>';
+      '<div class="dz-hr"><div class="dz-range" role="group" aria-label="Period">' + pills + '</div>' + (typeof w.acxCanInstall === 'function' && w.acxCanInstall() ? '<button class="dz-btn" onclick="acxInstallApp()"><i class="fa-solid fa-mobile-screen"></i> Install app</button>' : '') + '<button class="dz-btn" onclick="dzExport()"><i class="fa-solid fa-download"></i> Export</button><button class="dz-btn lime" onclick="dzGo(\'compose\')"><i class="fa-solid fa-pen"></i> Compose</button></div></div>' + cust + kpis +
+      '<div class="dz-g a">' + act + wp + '</div><div class="dz-g b">' + ua + oba + ra + '</div><div class="dz-g b">' + ta + oa + qa + '</div></div>';
     host.scrollTop = keep;
   };
 
@@ -203,8 +209,10 @@
   };
 
   /* called from render() in script.js: shows the dashboard on the Dashboard folder, hides it everywhere else */
+  try { var gq = new URLSearchParams(w.location.search).get('go'); if (gq && /^(inbox|outbox|sent|drafts|starred)$/.test(gq)) w.__acxGo = gq; } catch (e) {}
   w.mailDashSync = function () {
     var p = pane(); if (!p) return;
+    if (w.__acxGo && typeof CURRENT !== 'undefined' && CURRENT && state.folder === 'dashboard') { var g = w.__acxGo; w.__acxGo = null; toFolder(g, ''); return; }
     var on = state.folder === 'dashboard' && !state.label && !state.open;
     p.classList.toggle('on', on);
     if (!on) return;

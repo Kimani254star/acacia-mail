@@ -3,3 +3,10 @@
 - New Dashboard, first item in the sidebar and the page you land on after login. Same format as the Acacia Inventory / CRM dashboard: greeting, 7D / 30D / 90D / 12M / Custom range, Export (CSV) and Compose buttons, lime Unread card, Received, Sent and Starred cards, Mail activity chart (this period vs previous), dark Mail by folder panel with read rate, Unread messages, Recent activity, Top senders, Mailbox overview and Quick actions. Light and dark mode both work.
 - Files changed: acacia-dashboard.js (new), script.js (Dashboard folder, lands on it after login, search from the dashboard jumps to All Mail), index.html (loads acacia-dashboard.js).
 - The inbox, reader, composer, right panel and all other folders are untouched.
+
+# Dashboard Inbox + Outbox, installable app (9 Dec 2026)
+
+- Dashboard now has an **Inbox** panel (latest 6 messages, unread bold with a New tag) and an **Outbox** panel (messages waiting to send, with a red "Not sent" tag and the reason when sending failed). Outbox is also in Mail by folder, in Mailbox overview and in the Sent card footer. Layout is two rows of three cards.
+- Acacia Mail is now installable (PWA): manifest.json, icon-192.png, icon-512.png, icon-maskable-512.png, theme-color and Apple meta tags in index.html. An Install app button shows on the home page and on the dashboard when the browser allows it (iPhone shows the Add to Home Screen steps). Home-screen shortcuts open Inbox and Outbox.
+- No new JS file: acacia-mail-bridge.js also acts as the service worker (network-first cache, so new versions always win and the app opens offline). acacia-dashboard.js got the panels, install button and shortcut handling.
+- Needs https (or localhost) to install.
