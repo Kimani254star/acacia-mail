@@ -4,16 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Acacia Mail</title>
-<link rel="icon" type="image/png" sizes="32x32" href="favicon-32.png">
-<link rel="icon" type="image/png" sizes="192x192" href="icon-192.png">
-<link rel="manifest" href="manifest.webmanifest">
-<script>window.addEventListener('beforeinstallprompt',function(e){e.preventDefault();window.__acxEvt=e;try{window.dispatchEvent(new Event('acx-install-ready'))}catch(x){}});</script>
-<meta name="theme-color" content="#1e3a8a">
-<meta name="mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-title" content="Acacia Mail">
-<meta name="apple-mobile-web-app-status-bar-style" content="default">
-<link rel="apple-touch-icon" sizes="180x180" href="apple-touch-icon.png">
+<link rel="icon" href="acaciabooks-logo.png">
 <link rel="stylesheet" href="style.css">
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.6.0/css/all.min.css">
 <script>(function(){try{var a=JSON.parse(localStorage.getItem("acacia_mail_settings")||"{}"),r=document.documentElement.style;if(a.sbBg)r.setProperty("--sb-bg",a.sbBg);if(a.sbText)r.setProperty("--sb-text",a.sbText);if(a.accent){r.setProperty("--gold",a.accent);r.setProperty("--gold-deep",a.accent);}if(a.font)r.setProperty("--app-font",a.font);var z=a.zoom||(a.fs==="11.5px"?"1":a.fs==="14.5px"?"1.3":a.fs==="16px"?"1.45":"");if(z)r.setProperty("--app-zoom",z);}catch(e){}})();</script>
@@ -525,6 +516,7 @@
     <button class="iconbtn" id="notifBtn" title="Unread">🔔<span class="badge" id="notifCount" style="display:none"></span></button>
     <button class="iconbtn" id="railToggle" title="Side panel">▤</button>
     <button class="iconbtn" id="darkToggle" title="Toggle dark mode">🌙</button>
+    <button class="iconbtn" id="settingsBtn" title="Settings" onclick="openMailSettings()">⚙</button>
     <div class="userchip" onclick="toggleUserMenu(event)">
       <div class="avatar" id="userAvatar">–</div>
       <div style="font-size:12.5px"><div id="userName" style="font-weight:600;line-height:1.2"></div><div id="userMail" class="muted" style="font-size:11px"></div></div>
@@ -539,7 +531,7 @@
     <aside id="sidebar">
       <div class="composewrap"><button class="btn btn-gold compose" id="composeBtn">✎ Compose</button></div>
       <div id="folders"></div>
-      <div class="navgroup-label" style="display:flex;align-items:center">Folders<button type="button" id="newFolderBtn" onclick="openFolderModal()" title="New folder: sort mail from certain people" aria-label="New folder" style="margin-left:auto;font-size:18px;line-height:1;color:inherit;opacity:.85;padding:0 4px">+</button></div>
+      <div class="navgroup-label">Labels</div>
       <div id="labels"></div>
       <div class="navgroup-label">Storage</div>
       <div class="storage"><div class="bar"><span id="storageBar" style="width:0%"></span></div><span id="storageTxt">0 messages stored</span></div>
@@ -619,9 +611,9 @@
 <script src="acacia-support.js"></script>
 <script src="acacia-sidebar.js"></script>
 
-<main id="settingsPane">
+<div id="settingsModal" onclick="if(event.target===this)closeMailSettings()">
   <div class="st-box">
-    <div class="st-head"><b>⚙ Mail settings</b></div>
+    <div class="st-head"><b>⚙ Mail settings</b><button class="btn btn-sm" onclick="closeMailSettings()">✕ Close</button></div>
     <div class="st-grid">
       
       <div class="st-card" style="padding:0;border:0;background:transparent"><div data-acacia-appearance></div></div>
@@ -653,28 +645,10 @@
       </div>
     </div>
     <div class="st-foot">
+      <button class="btn btn-gold" onclick="closeMailSettings()">Done</button>
       <button class="btn" onclick="exportMailSettings()">⬇ Export settings</button>
       <button class="btn" onclick="resetMailSettings()">Reset defaults</button>
       <span class="note">Saved automatically on this device.</span>
-    </div>
-  </div>
-</main>
-
-<div id="folderModal" onclick="if(event.target===this)closeFolderModal()">
-  <div class="st-box" style="max-width:480px">
-    <div class="st-head"><b id="fmHead">New folder</b><button class="btn btn-sm" onclick="closeFolderModal()">✕</button></div>
-    <div class="st-card">
-      <label class="lb">Folder name</label>
-      <input type="text" id="fmName" placeholder="e.g. Boss, Suppliers, Mary">
-      <label class="lb">Emails from (one per line)</label>
-      <textarea id="fmSenders" placeholder="mary@company.com&#10;@supplier.com"></textarea>
-      <div class="muted" style="font-size:11.5px;margin-top:6px">Use a full email address, a domain like @company.com, or a name. Their emails show in this folder and also stay in your Inbox.</div>
-      <label class="lb">Colour</label>
-      <input type="color" id="fmColor" value="#3E6B79" style="width:56px;height:32px;padding:0;border:1px solid var(--line);border-radius:6px">
-    </div>
-    <div class="st-foot">
-      <button class="btn btn-gold" onclick="saveFolder()">Save folder</button>
-      <button class="btn" id="fmDelete" style="display:none" onclick="deleteFolder()">Delete folder</button>
     </div>
   </div>
 </div>
