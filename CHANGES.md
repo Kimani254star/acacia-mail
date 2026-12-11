@@ -24,3 +24,11 @@
 
 ## Scrolling
 - Top bar and both sidebars stay fixed on every module; only the middle area scrolls. File: style.css.
+
+## Dashboard
+- New Outbox card, and Outbox listed under Mail by folder. File: acacia-dashboard.js.
+
+## Right panel
+- Add contact / task / note use a form inside the panel instead of browser prompts.
+- Fixed a load error (event window wired before it existed) that stopped event Save, reminders and scheduled sending.
+- File: script.js.

@@ -698,6 +698,22 @@ $("#moveTo").onchange=e=>{
 $("#selAll").onchange=e=>{state.selected=e.target.checked?new Set(visible().map(m=>m.id)):new Set(); render();};
 $("#undoBtn").onclick=()=>{if(undoStack){undoStack(); undoStack=null;} $("#toast").classList.remove("show");};
 
+/* add form shown inside the right panel (browser prompt boxes can be blocked) */
+function railForm(fields,add){
+  const old=$("#railForm"); if(old) old.remove();
+  const f=document.createElement("form"); f.id="railForm"; f.className="card";
+  const css="display:block;width:100%;margin-bottom:8px;padding:8px;border:1px solid var(--line);border-radius:6px;background:var(--paper);color:var(--ink);font:inherit";
+  f.innerHTML=fields.map(([label,req,long])=>long
+      ?`<textarea rows="4" placeholder="${label}" aria-label="${label}" style="${css}"></textarea>`
+      :`<input placeholder="${label}" aria-label="${label}" ${req?"required":""} style="${css}">`).join("")
+    +`<button class="btn btn-sm btn-gold" type="submit">Save</button> <button class="btn btn-sm" type="button" data-x>Cancel</button>`;
+  $("#railBody").prepend(f); $("#railBody").scrollTop=0;
+  const inputs=[...f.querySelectorAll("input,textarea")]; inputs[0].focus();
+  f.querySelector("[data-x]").onclick=()=>f.remove();
+  f.onkeydown=e=>e.stopPropagation();
+  f.onsubmit=e=>{ e.preventDefault(); const v=inputs.map(x=>x.value.trim()); if(!v[0]) return inputs[0].focus();
+    add(v); saveMailbox(); renderRail(); toast("Saved"); };
+}
 function renderRail(){
   const b=$("#railBody"); const now=new Date();
   if(state.rail==="calendar"){ renderCalendar(b); return; }
@@ -707,21 +723,19 @@ function renderRail(){
         <div><b>${esc(c.n)}</b><div class="muted">${esc(c.e)}</div></div></div>`).join("")
       :`<div class="muted" style="padding:6px 2px 12px">No contacts yet. They are added automatically when you send mail.</div>`)
       +`<button class="btn btn-sm" id="addContact">+ Add contact</button>`;
-    $("#addContact").onclick=()=>{const n=prompt("Contact name"); if(!n)return; const e=prompt("Email address")||"";
-      contacts.push({n,e}); saveMailbox(); renderRail();};
+    $("#addContact").onclick=()=>railForm([["Name",1],["Email address"]],([n,e])=>contacts.push({n,e}));
   } else if(state.rail==="tasks"){
     b.innerHTML=(tasks.length?tasks.map((t,i)=>`<div class="card task ${t.d?"done":""}">
         <input type="checkbox" data-task="${i}" ${t.d?"checked":""}><span>${esc(t.t)}</span></div>`).join("")
       :`<div class="muted" style="padding:6px 2px 12px">No tasks yet.</div>`)
       +`<button class="btn btn-sm" id="addTask">+ Add task</button>`;
     b.querySelectorAll("[data-task]").forEach(c=>c.onchange=()=>{tasks[+c.dataset.task].d=c.checked; saveMailbox(); renderRail();});
-    $("#addTask").onclick=()=>{const t=prompt("New task"); if(t){tasks.push({t,d:false}); saveMailbox(); renderRail();}};
+    $("#addTask").onclick=()=>railForm([["Task",1]],([t])=>tasks.push({t,d:false}));
   } else {
     b.innerHTML=(notes.length?notes.map(n=>`<div class="card"><b>${esc(n.t)}</b><div class="muted">${esc(n.b)}</div></div>`).join("")
       :`<div class="muted" style="padding:6px 2px 12px">No notes yet.</div>`)
       +`<button class="btn btn-sm" id="addNote">+ Add note</button>`;
-    $("#addNote").onclick=()=>{const t=prompt("Note title"); if(!t)return; const bo=prompt("Note")||"";
-      notes.push({t,b:bo}); saveMailbox(); renderRail();};
+    $("#addNote").onclick=()=>railForm([["Note title",1],["Note",0,true]],([t,bo])=>notes.push({t,b:bo}));
   }
 }
 document.querySelectorAll("[data-rail]").forEach(t=>t.onclick=()=>{
@@ -1120,7 +1134,8 @@ function deleteEvent(){
   closeEventModal(); renderRail(); toast("Event deleted");
 }
 function askNotifyPermission(){ try{ if("Notification" in window&&Notification.permission==="default") Notification.requestPermission(); }catch(e){} }
-(function wireEventModal(){
+/* runs after the page has loaded: the event window sits below this script in index.html */
+document.addEventListener("DOMContentLoaded",function wireEventModal(){
   $("#evAll").onchange=evToggleAll;
   $("#evCancel").onclick=closeEventModal;
   $("#evSave").onclick=()=>{ if(saveEvent()){ if((EV.rem||[]).length) askNotifyPermission(); closeEventModal(); } };
@@ -1136,7 +1151,7 @@ function askNotifyPermission(){ try{ if("Notification" in window&&Notification.p
   $("#evMailAdd").onclick=()=>{ const id=$("#evMailSel").value; if(!id) return; const m=messages.find(x=>String(x.id)===id); if(!m) return;
     if(!(EV.mails||[]).some(x=>x.id===m.id)) EV.mails.push(mailRef(m)); evRenderLists(); $("#evMailSel").value=""; };
   $("#eventModal").onclick=e=>{ if(e.target.id==="eventModal") closeEventModal(); };
-})();
+});
 
 const remFiredKey=()=>"acx_rem_fired_"+(CURRENT?CURRENT.accountId:"");
 const remSnoozeKey=()=>"acx_rem_snooze_"+(CURRENT?CURRENT.accountId:"");
