@@ -8,3 +8,8 @@
 - The period pills on the dashboard are now a dropdown: This financial year, Last financial year, Year to date, This month, Last month, This quarter, Last quarter, Last 30 days, Last 90 days, Last 12 months, This week, Today, All time, Custom range. From/To dates beside it show the selected range; editing them switches to Custom range.
 - Financial year starts in October (set window.ACX_FISCAL_START_MONTH to 1-12 to change it); quarters follow the financial year. The default view is unchanged.
 - File changed: acacia-dashboard.js.
+
+## Settings is now a sidebar module
+- The header gear and a new "Settings" entry in the sidebar (under All Mail) open Settings as its own page in the main area, like Dashboard, instead of a popup. Appearance, Preferences, Composing and Calendar cards are unchanged and still save automatically.
+- "Done" returns to the folder you came from; typing in search leaves Settings and searches All Mail.
+- Files changed: index.html, script.js, style.css.

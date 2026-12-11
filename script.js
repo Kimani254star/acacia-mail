@@ -236,7 +236,8 @@ const FOLDERS=[
   {id:"sent",name:"Sent",icon:"📤"},{id:"drafts",name:"Drafts",icon:"✎"},
   {id:"scheduled",name:"Scheduled",icon:"🕒"},{id:"outbox",name:"Outbox",icon:"📡"},
   {id:"spam",name:"Spam",icon:"⊘"},{id:"trash",name:"Trash",icon:"🗑"},
-  {id:"archive",name:"Archive",icon:"🗄"},{id:"all",name:"All Mail",icon:"📚"}
+  {id:"archive",name:"Archive",icon:"🗄"},{id:"all",name:"All Mail",icon:"📚"},
+  {id:"settings",name:"Settings",icon:"⚙"}
 ];
 const LABELS=[
   {id:"finance",name:"Finance",color:"#2F6B45"},{id:"clients",name:"Clients",color:"#B98A2E"},
@@ -574,13 +575,13 @@ function renderSidebar(){
   $("#labels").innerHTML=LABELS.map(l=>`<button class="navitem ${state.label===l.id?"active":""}" data-label="${l.id}">
       <span class="dot" style="background:${l.color}"></span><span>${l.name}</span>
       <span class="count">${messages.filter(m=>m.labels.includes(l.id)).length||""}</span></button>`).join("");
-  $("#moveTo").innerHTML=`<option value="">Move to…</option>`+FOLDERS.filter(f=>!["dashboard","starred","all"].includes(f.id))
+  $("#moveTo").innerHTML=`<option value="">Move to…</option>`+FOLDERS.filter(f=>!["dashboard","starred","all","settings"].includes(f.id))
     .map(f=>`<option value="${f.id}">${f.name}</option>`).join("");
   const used=Math.min(100,messages.length*2);
   $("#storageBar").style.width=used+"%";
   $("#storageTxt").textContent=`${messages.length} message${messages.length===1?"":"s"} stored`;
   $("#folders").querySelectorAll("[data-folder]").forEach(b=>b.onclick=()=>{
-    state.folder=b.dataset.folder; state.label=null; state.open=null; state.selected.clear(); render();});
+    if(b.dataset.folder==="settings"){ openMailSettings(); return; } state.folder=b.dataset.folder; state.label=null; state.open=null; state.selected.clear(); render();});
   if(isAdmin()){ const cb=document.createElement("button"); cb.className="navitem"; cb.innerHTML="<span>👥</span><span>Company Sent</span><span class=\"count\"></span>"; cb.onclick=openCoSent; $("#folders").appendChild(cb); }
   $("#labels").querySelectorAll("[data-label]").forEach(b=>b.onclick=()=>{
     state.label=b.dataset.label; state.open=null; state.selected.clear(); render();});
@@ -793,7 +794,7 @@ $("#railToggle").onclick=()=>$("#rail").classList.toggle("hidden");
 $("#refresh").onclick=()=>{render(); toast("Mailbox refreshed");};
 $("#darkToggle").onclick=()=>{ setMailSetting("theme",document.body.classList.contains("dark")?"Light":"Dark"); };
 $("#notifBtn").onclick=()=>{state.folder="inbox"; state.label=null; state.query="is:unread"; $("#q").value="is:unread"; state.open=null; render();};
-$("#q").oninput=e=>{state.query=e.target.value; state.open=null; if(state.folder==="dashboard"&&state.query.trim()) state.folder="all"; render();};
+$("#q").oninput=e=>{state.query=e.target.value; state.open=null; if((state.folder==="dashboard"||state.folder==="settings")&&state.query.trim()) state.folder="all"; render();};
 document.addEventListener("keydown",e=>{
   const typing=/^(INPUT|TEXTAREA)$/.test(document.activeElement.tagName)||document.activeElement.isContentEditable;
   if($("#authScreen").style.display!=="none"&&$("#homePage").style.display!=="block"&&e.key==="Enter"&&typing){
@@ -807,6 +808,7 @@ document.addEventListener("keydown",e=>{
 function render(){
   renderSidebar(); renderList(); renderReader();
   if(window.mailDashSync) mailDashSync();
+  settingsSync();
   const unread=messages.filter(m=>m.folder==="inbox"&&!m.read).length;
   const badge=$("#notifCount"); badge.textContent=unread; badge.style.display=unread?"flex":"none";
   saveMailbox();
@@ -998,9 +1000,24 @@ function exportMailSettings(){
   const blob=new Blob([JSON.stringify(getMailSettings(),null,2)],{type:"application/json"});
   const l=document.createElement("a"); l.href=URL.createObjectURL(blob); l.download="acacia-mail-settings.json"; l.click();
 }
-function openMailSettings(){ applyMailSettings(); document.getElementById("settingsModal").classList.add("open"); }
-function closeMailSettings(){ document.getElementById("settingsModal").classList.remove("open"); }
-document.addEventListener("keydown",e=>{ if(e.key==="Escape") closeMailSettings(); });
+/* Settings is a module in the sidebar (like Dashboard): it opens on its own page in the main area */
+function settingsSync(){
+  const p=document.getElementById("settingsPane"); if(!p) return;
+  const on=state.folder==="settings"&&!state.label;
+  p.classList.toggle("on",on);
+  if(!on) return;
+  const lp=document.getElementById("listPane"), rd=document.getElementById("reader"), dp=document.getElementById("dashPane");
+  if(lp) lp.style.display="none"; if(rd) rd.style.display="none"; if(dp) dp.classList.remove("on");
+}
+function openMailSettings(){
+  if(state.folder!=="settings") state.prevFolder=state.folder;
+  state.folder="settings"; state.label=null; state.open=null; state.selected.clear();
+  applyMailSettings(); render();
+}
+function closeMailSettings(){
+  state.folder=(state.prevFolder&&state.prevFolder!=="settings")?state.prevFolder:"inbox";
+  state.label=null; state.open=null; render();
+}
 (function(){
   const p=document.getElementById("stPresets");
   if(p) MAIL_SB_PRESETS.forEach(c=>{ const b=document.createElement("button"); b.type="button"; b.style.background=c; b.title=c;

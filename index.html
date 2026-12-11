@@ -554,6 +554,48 @@
       <div class="rows" id="rows"></div>
     </main>
 
+    <main id="settingsPane" aria-label="Settings">
+      <div class="st-box">
+        <div class="st-head"><b>⚙ Settings</b><span class="muted" style="font-size:12px">Mail preferences</span></div>
+        <div class="st-grid">
+          
+          <div class="st-card" style="padding:0;border:0;background:transparent"><div data-acacia-appearance></div></div>
+          <div class="st-card">
+            <h4>🖥 Preferences <span>Display</span></h4>
+            <label class="lb">Interface theme</label>
+            <select id="stTheme" onchange="setMailSetting('theme',this.value)"><option value="Light">Light mode</option><option value="Dark">Dark mode</option><option value="System">System sync</option></select>
+            <label class="lb">List density</label>
+            <select id="stDensity" onchange="setMailSetting('density',this.value)"><option value="compact">Compact</option><option value="normal">Normal (default)</option><option value="comfy">Comfortable</option></select>
+            <label class="st-check"><input type="checkbox" id="stRail" onchange="setMailSetting('rail',this.checked)"> <span>Show the side panel (Calendar, Contacts, Tasks, Notes)</span></label>
+            <label class="st-check"><input type="checkbox" id="stSidebar" onchange="setMailSetting('sidebarHidden',!this.checked)"> <span>Show the folder sidebar</span></label>
+            <label class="st-check"><input type="checkbox" id="stToast" onchange="setMailSetting('toasts',this.checked)"> <span>Show pop-up notifications (toasts)</span></label>
+          </div>
+          <div class="st-card">
+            <h4>✍ Composing <span>Mail</span></h4>
+            <label class="st-check" style="margin-top:0"><input type="checkbox" id="stSigOn" onchange="setMailSetting('sigOn',this.checked)"> <span>Add a signature to new messages</span></label>
+            <label class="lb">Custom signature (leave empty for name, company and email)</label>
+            <textarea id="stSig" placeholder="Regards,&#10;Your name" oninput="setMailSetting('sigText',this.value)"></textarea>
+            <label class="lb">Default Cc (optional)</label>
+            <input type="text" id="stCc" placeholder="accounts@yourcompany.com" oninput="setMailSetting('defCc',this.value)">
+          </div>
+          <div class="st-card">
+            <h4>📅 Calendar <span>Reminders</span></h4>
+            <label class="lb">Default reminder for new events</label>
+            <select id="stDefRem" onchange="setMailSetting('defReminder',Number(this.value))"><option value="-1">None</option><option value="0">At time of event</option><option value="5">5 minutes before</option><option value="15">15 minutes before</option><option value="30">30 minutes before</option><option value="60">1 hour before</option><option value="1440">1 day before</option></select>
+            <label class="st-check"><input type="checkbox" id="stRemNotify" onchange="setMailSetting('remNotify',this.checked);if(this.checked)askNotifyPermission()"> <span>Desktop notifications for reminders</span></label>
+            <label class="st-check"><input type="checkbox" id="stRemSound" onchange="setMailSetting('remSound',this.checked)"> <span>Play a sound with reminders</span></label>
+            <div style="margin-top:10px;font-size:11.5px" class="muted">Events, attachments and reminders sync with your mailbox across devices. Reminders pop up while Acacia Mail is open.</div>
+          </div>
+        </div>
+        <div class="st-foot">
+          <button class="btn btn-gold" onclick="closeMailSettings()">Done</button>
+          <button class="btn" onclick="exportMailSettings()">⬇ Export settings</button>
+          <button class="btn" onclick="resetMailSettings()">Reset defaults</button>
+          <span class="note">Saved automatically on this device.</span>
+        </div>
+      </div>
+    </main>
+
     <section class="reader" id="reader" style="display:none"></section>
 
     <aside class="rail" id="rail">
@@ -610,48 +652,6 @@
 <script src="acacia-mail-bridge.js"></script>
 <script src="acacia-support.js"></script>
 <script src="acacia-sidebar.js"></script>
-
-<div id="settingsModal" onclick="if(event.target===this)closeMailSettings()">
-  <div class="st-box">
-    <div class="st-head"><b>⚙ Mail settings</b><button class="btn btn-sm" onclick="closeMailSettings()">✕ Close</button></div>
-    <div class="st-grid">
-      
-      <div class="st-card" style="padding:0;border:0;background:transparent"><div data-acacia-appearance></div></div>
-      <div class="st-card">
-        <h4>🖥 Preferences <span>Display</span></h4>
-        <label class="lb">Interface theme</label>
-        <select id="stTheme" onchange="setMailSetting('theme',this.value)"><option value="Light">Light mode</option><option value="Dark">Dark mode</option><option value="System">System sync</option></select>
-        <label class="lb">List density</label>
-        <select id="stDensity" onchange="setMailSetting('density',this.value)"><option value="compact">Compact</option><option value="normal">Normal (default)</option><option value="comfy">Comfortable</option></select>
-        <label class="st-check"><input type="checkbox" id="stRail" onchange="setMailSetting('rail',this.checked)"> <span>Show the side panel (Calendar, Contacts, Tasks, Notes)</span></label>
-        <label class="st-check"><input type="checkbox" id="stSidebar" onchange="setMailSetting('sidebarHidden',!this.checked)"> <span>Show the folder sidebar</span></label>
-        <label class="st-check"><input type="checkbox" id="stToast" onchange="setMailSetting('toasts',this.checked)"> <span>Show pop-up notifications (toasts)</span></label>
-      </div>
-      <div class="st-card">
-        <h4>✍ Composing <span>Mail</span></h4>
-        <label class="st-check" style="margin-top:0"><input type="checkbox" id="stSigOn" onchange="setMailSetting('sigOn',this.checked)"> <span>Add a signature to new messages</span></label>
-        <label class="lb">Custom signature (leave empty for name, company and email)</label>
-        <textarea id="stSig" placeholder="Regards,&#10;Your name" oninput="setMailSetting('sigText',this.value)"></textarea>
-        <label class="lb">Default Cc (optional)</label>
-        <input type="text" id="stCc" placeholder="accounts@yourcompany.com" oninput="setMailSetting('defCc',this.value)">
-      </div>
-      <div class="st-card">
-        <h4>📅 Calendar <span>Reminders</span></h4>
-        <label class="lb">Default reminder for new events</label>
-        <select id="stDefRem" onchange="setMailSetting('defReminder',Number(this.value))"><option value="-1">None</option><option value="0">At time of event</option><option value="5">5 minutes before</option><option value="15">15 minutes before</option><option value="30">30 minutes before</option><option value="60">1 hour before</option><option value="1440">1 day before</option></select>
-        <label class="st-check"><input type="checkbox" id="stRemNotify" onchange="setMailSetting('remNotify',this.checked);if(this.checked)askNotifyPermission()"> <span>Desktop notifications for reminders</span></label>
-        <label class="st-check"><input type="checkbox" id="stRemSound" onchange="setMailSetting('remSound',this.checked)"> <span>Play a sound with reminders</span></label>
-        <div style="margin-top:10px;font-size:11.5px" class="muted">Events, attachments and reminders sync with your mailbox across devices. Reminders pop up while Acacia Mail is open.</div>
-      </div>
-    </div>
-    <div class="st-foot">
-      <button class="btn btn-gold" onclick="closeMailSettings()">Done</button>
-      <button class="btn" onclick="exportMailSettings()">⬇ Export settings</button>
-      <button class="btn" onclick="resetMailSettings()">Reset defaults</button>
-      <span class="note">Saved automatically on this device.</span>
-    </div>
-  </div>
-</div>
 
 <div id="eventModal">
   <div class="st-box" style="max-width:560px">
