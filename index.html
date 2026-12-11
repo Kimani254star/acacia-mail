@@ -5,6 +5,10 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Acacia Mail</title>
 <link rel="icon" href="acaciabooks-logo.png">
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#1e3a8a">
+<link rel="apple-touch-icon" href="icon-192.png">
+<script src="acacia-install.js"></script>
 <link rel="stylesheet" href="style.css">
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.6.0/css/all.min.css">
 <script>(function(){try{var a=JSON.parse(localStorage.getItem("acacia_mail_settings")||"{}"),r=document.documentElement.style;if(a.sbBg)r.setProperty("--sb-bg",a.sbBg);if(a.sbText)r.setProperty("--sb-text",a.sbText);if(a.accent){r.setProperty("--gold",a.accent);r.setProperty("--gold-deep",a.accent);}if(a.font)r.setProperty("--app-font",a.font);var z=a.zoom||(a.fs==="11.5px"?"1":a.fs==="14.5px"?"1.3":a.fs==="16px"?"1.45":"");if(z)r.setProperty("--app-zoom",z);}catch(e){}})();</script>
@@ -531,6 +535,8 @@
     <aside id="sidebar">
       <div class="composewrap"><button class="btn btn-gold compose" id="composeBtn">✎ Compose</button></div>
       <div id="folders"></div>
+      <div class="navgroup-label">My folders</div>
+      <div id="myFolders"></div>
       <div class="navgroup-label">Labels</div>
       <div id="labels"></div>
       <div class="navgroup-label">Storage</div>
@@ -645,6 +651,7 @@
 <div class="toast" id="toast"><span id="toastMsg"></span><button id="undoBtn">Undo</button></div>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="acacia-folders.js"></script>
 <script src="script.js"></script>
 <script src="acacia-dashboard.js"></script>
 <script>window.ACACIA_APPEARANCE={sidebar:"#sidebar",items:"#sidebar .navitem, #sidebar button, #sidebar a"};</script>

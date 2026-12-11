@@ -13,3 +13,14 @@
 - The header gear and a new "Settings" entry in the sidebar (under All Mail) open Settings as its own page in the main area, like Dashboard, instead of a popup. Appearance, Preferences, Composing and Calendar cards are unchanged and still save automatically.
 - "Done" returns to the folder you came from; typing in search leaves Settings and searches All Mail.
 - Files changed: index.html, script.js, style.css.
+
+## Install button
+- Floating Install button beside Support. Hidden once the app runs installed.
+- Files: acacia-install.js, sw.js, manifest.webmanifest, icon-192.png, icon-512.png (new), index.html.
+
+## My folders
+- New "My folders" section in the sidebar. Add email addresses or @domains to a folder; their mail and mail sent to them shows there and stays in Inbox / Sent. Inbox and Sent rows show a folder tag. An open message has "Add person to folder".
+- Files: acacia-folders.js (new), script.js, index.html.
+
+## Scrolling
+- Top bar and both sidebars stay fixed on every module; only the middle area scrolls. File: style.css.

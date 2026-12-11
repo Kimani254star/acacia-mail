@@ -244,29 +244,30 @@ const LABELS=[
   {id:"urgent",name:"Urgent",color:"#93412C"},{id:"internal",name:"Internal",color:"#3E6B79"}
 ];
 
-let CURRENT=null, messages=[], contacts=[], tasks=[], notes=[], events=[], seq=1;
+let CURRENT=null, messages=[], contacts=[], tasks=[], notes=[], events=[], myFolders=[], seq=1;
 let rev=0, lastStr="", dirty=false, pushing=false, pushTimer=null, rtChannel=null;
 let state={folder:"inbox",label:null,open:null,selected:new Set(),query:"",rail:"calendar"};
 let undoStack=null, toastTimer=null, attachments=[];
 
 function mboxKey(){return MBOX_KEY+CURRENT.accountId}
-const snapStr=()=>JSON.stringify({seq,messages,contacts,tasks,notes,events});
+const snapStr=()=>JSON.stringify({seq,messages,contacts,tasks,notes,events,myFolders});
 function setSync(t){ const b=$("#refresh"); if(b) b.title="Refresh — "+t; if(/error|offline/i.test(t)) console.warn("[acacia-mail sync]",t); }
 
 function saveMailbox(){
   if(!CURRENT) return;
   const str=snapStr(), unsynced=str!==lastStr;
-  localStorage.setItem(mboxKey(),JSON.stringify({seq,messages,contacts,tasks,notes,events,rev,unsynced}));
+  localStorage.setItem(mboxKey(),JSON.stringify({seq,messages,contacts,tasks,notes,events,myFolders,rev,unsynced}));
   if(unsynced){ dirty=true; clearTimeout(pushTimer); pushTimer=setTimeout(pushMailbox,800); }
 }
 function loadMailbox(){
   let d=null; try{ d=JSON.parse(localStorage.getItem(mboxKey())||"null"); }catch(e){}
   const c=d||{seq:1,messages:[],contacts:[],tasks:[],notes:[]};
   seq=c.seq||1; messages=c.messages||[]; contacts=c.contacts||[]; tasks=c.tasks||[]; notes=c.notes||[]; events=(c.events||[]).filter(e=>!(e.del&&Date.now()-(e.upd||0)>60*864e5));
+  myFolders=c.myFolders||[];
   rev=c.rev||0; dirty=false;
   lastStr=(d&&d.unsynced!==false)?"":snapStr();
 }
-function applyRemote(d){ seq=d.seq||1; messages=d.messages||[]; contacts=d.contacts||[]; tasks=d.tasks||[]; notes=d.notes||[]; events=d.events||[]; }
+function applyRemote(d){ seq=d.seq||1; messages=d.messages||[]; contacts=d.contacts||[]; tasks=d.tasks||[]; notes=d.notes||[]; events=d.events||[]; myFolders=d.myFolders||[]; }
 
 function mergeRemote(rm){
   const key=m=>m.id+"|"+m.date+"|"+m.subject;
@@ -281,12 +282,13 @@ function mergeRemote(rm){
   (rm.tasks||[]).forEach(t=>{ if(!tasks.some(x=>x.t===t.t)) tasks.push(t); });
   (rm.notes||[]).forEach(n=>{ if(!notes.some(x=>x.t===n.t&&x.b===n.b)) notes.push(n); });
   (rm.events||[]).forEach(ev=>{ const i=events.findIndex(x=>x.id===ev.id); if(i<0) events.push(ev); else if((ev.upd||0)>(events[i].upd||0)) events[i]=ev; });
+  (rm.myFolders||[]).forEach(f=>{ const i=myFolders.findIndex(x=>x.id===f.id); if(i<0) myFolders.push(f); else if((f.upd||0)>(myFolders[i].upd||0)) myFolders[i]=f; });
   seq=Math.max(mx,...messages.map(m=>(+m.id||0)+1));
 }
 async function pushMailbox(){
   if(!sb||!CURRENT||pushing||!dirty) return;
   pushing=true; dirty=false;
-  const id=CURRENT.accountId, str=snapStr(), snap={seq,messages,contacts,tasks,notes,events};
+  const id=CURRENT.accountId, str=snapStr(), snap={seq,messages,contacts,tasks,notes,events,myFolders};
   let retry=0;
   try{
     let r;
@@ -521,6 +523,7 @@ const fmt=d=>{const t=new Date(d),n=new Date();
     : t.toLocaleDateString([],{month:"short",day:"numeric"});};
 const labelOf=id=>LABELS.find(l=>l.id===id);
 function inFolder(m){
+  if(!state.label&&mfIs(state.folder)) return mfHas(mfGet(state.folder),m);
   if(state.label) return m.labels.includes(state.label)&&m.folder!=="trash";
   if(state.folder==="starred") return m.starred&&m.folder!=="trash";
   if(state.folder==="all") return m.folder!=="trash"&&m.folder!=="spam";
@@ -564,6 +567,7 @@ const snap=()=>JSON.parse(JSON.stringify(messages));
 function withUndo(msg,fn){const before=snap(); fn(); render(); toast(msg,()=>{messages=before; render();});}
 
 function renderSidebar(){
+  mfRender();
   $("#folders").innerHTML=FOLDERS.map(f=>{
     const set=messages.filter(m=>f.id==="starred"?(m.starred&&m.folder!=="trash")
               :f.id==="all"?(m.folder!=="trash"&&m.folder!=="spam"):m.folder===f.id);
@@ -589,15 +593,15 @@ function renderSidebar(){
 
 function renderList(){
   const items=visible();
-  const viewName=state.label?"Label: "+labelOf(state.label).name:FOLDERS.find(f=>f.id===state.folder).name;
+  const viewName=state.label?"Label: "+labelOf(state.label).name:folderName(state.folder);
   $("#viewTitle").textContent=viewName;
   $("#selInfo").textContent=state.selected.size?`${state.selected.size} selected`:`${items.length} conversation${items.length===1?"":"s"}`;
   $("#rows").innerHTML=items.length?items.map(m=>`
     <div class="row ${m.read?"":"unread"} ${state.selected.has(m.id)?"sel":""}" data-id="${m.id}">
       <input type="checkbox" data-check="${m.id}" ${state.selected.has(m.id)?"checked":""}>
       <button class="star ${m.starred?"on":""}" data-star="${m.id}">${m.starred?"★":"☆"}</button>
-      <span class="from">${esc(["sent","drafts","scheduled","outbox"].includes(m.folder)?"To: "+m.to:m.from)}</span>
-      <span class="mid">${m.labels.map(l=>{const L=labelOf(l);return `<span class="lbl" style="background:${L.color}1a;color:${L.color}">${L.name}</span>`}).join("")}
+      <span class="from">${esc(mfOutgoing(m)?"To: "+m.to:m.from)}</span>
+      <span class="mid">${mfChips(m)}${m.labels.map(l=>{const L=labelOf(l);return `<span class="lbl" style="background:${L.color}1a;color:${L.color}">${L.name}</span>`}).join("")}
         <span class="subj">${esc(m.subject)}</span> <span class="prev">— ${esc(m.preview||"")}</span></span>
       ${m.attachments.length?'<span title="Attachment">📎</span>':''}
       <span class="when">${fmt(m.date)}</span></div>`).join("")
@@ -622,7 +626,7 @@ function renderReader(){
   const m=messages.find(x=>x.id===state.open);
   if(!m){$("#reader").style.display="none"; $("#listPane").style.display="flex"; return;}
   $("#reader").style.display="block"; $("#listPane").style.display="none";
-  const back=state.label?labelOf(state.label).name:FOLDERS.find(f=>f.id===state.folder).name;
+  const back=state.label?labelOf(state.label).name:folderName(state.folder);
   $("#reader").innerHTML=`
     <button class="btn btn-ghost" id="backBtn">← Back to ${back}</button>
     <div class="rhead">
@@ -669,6 +673,7 @@ function renderReader(){
   });
   if($("#rRetry")) $("#rRetry").onclick=()=>retrySend(m.id);
   $("#rCal").onclick=()=>openEventModal({title:m.subject&&m.subject!=="(no subject)"?m.subject:"Follow up",mails:[mailRef(m)]});
+  mfReaderControl(m);
   $("#rLabel").onchange=e=>{if(e.target.value&&!m.labels.includes(e.target.value)) m.labels.push(e.target.value); render();};
 }
 

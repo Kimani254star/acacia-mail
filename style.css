@@ -491,3 +491,11 @@ body.density-comfy .navitem{padding-top:11px;padding-bottom:11px}
 .search .vbtn.listening{background:#dc2626;color:#fff;animation:vpulse 1s infinite}
 .search input{padding-right:34px}
 @keyframes vpulse{50%{opacity:.55}}
+
+/* Fixed app frame: only the middle module scrolls; the top bar and both sidebars stay put.
+   (height:100vh is taller than the window when html is zoomed, which let the whole page scroll.) */
+#app.ready{position:fixed;inset:0;height:auto;overflow:hidden}
+html:has(#app.ready),html:has(#app.ready) body{overflow:hidden}
+#app .body>*{min-height:0}
+#sidebar,#rows,#reader,#settingsPane,#dashPane,.railbody{overscroll-behavior:contain}
+@media print{#app.ready{position:static;overflow:visible}html:has(#app.ready),html:has(#app.ready) body{overflow:visible}}
